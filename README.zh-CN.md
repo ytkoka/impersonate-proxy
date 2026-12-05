@@ -365,20 +365,27 @@ curl -s -X POST http://127.0.0.1:8081/api/config \
 
 ### 浏览器指纹对照表
 
-HTTP/2 指纹由 TLS 预设决定。它就是 tls.peet.ws 返回的 `akamai_fingerprint` 字符串:`SETTINGS | WINDOW_UPDATE | PRIORITY 帧 | 伪首部顺序`(`m`=`:method`、`a`=`:authority`、`s`=`:scheme`、`p`=`:path`)。
+每个 TLS 预设在所有层面上模仿同一个浏览器的同一个版本:TLS ClientHello、HTTP/2 连接设置、请求头和 Client Hints,以及在 `user_agent: "auto"` 时的 User-Agent。因此各层之间不会相互矛盾。版本只在 `browser/browser.go` 一处设定,并有测试检查每一层都与之一致。`get_config`(以及 `GET /api/config`)以 `browser_profile` 返回预设的浏览器、版本和各层的来源,以 `http2_fingerprint` 返回当前生效的 HTTP/2 指纹。
 
-| 浏览器 | TLS 预设 | HTTP/2 指纹 | 来源 |
-|---------|-----------|--------------------|------|
-| Chrome 158 | `chrome` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | 实测 |
-| Edge(Chromium) | `edge` | 与 Chrome 相同 | 同一网络栈 |
-| Firefox 133–148 | `firefox` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | 公开资料 |
-| Safari 17(macOS) | `safari` | `2:0;4:4194304;3:100\|10485760\|0\|m,s,p,a` | 公开资料 |
-| Safari 17(iOS) | `ios` | `2:0;4:2097152;3:100\|10485760\|0\|m,s,p,a` | 公开资料 |
-| — | `custom`、`random`、`golang` | 与 Chrome 相同 | 没有对应的单一浏览器 |
+HTTP/2 指纹是 tls.peet.ws 以 `akamai_fingerprint` 返回的 `SETTINGS | WINDOW_UPDATE | PRIORITY 帧 | 伪头部顺序` 字符串(`m`=`:method`、`a`=`:authority`、`s`=`:scheme`、`p`=`:path`)。
 
-"实测"指通过 tls.peet.ws 观察真实浏览器得到的值;"公开资料"指取自记录真实浏览器流量的 [tls-client](https://github.com/bogdanfinn/tls-client) 和 [curl-impersonate](https://github.com/lexiforest/curl-impersonate)。各配置的出处见 `h2fp/profiles.go`。Safari/iOS 采用 Safari 17,以与 `user_agent: "auto"` 发送的 User-Agent 保持一致;Safari 18.4 及更新版本发送 `2:0;3:100;4:2097152;9:1|10420225|0|m,s,a,p`。当前生效的指纹可通过 `get_config`(以及 `GET /api/config`)的 `http2_fingerprint` 查看。
+| 预设 | 模仿的浏览器 | TLS(JA4) | HTTP/2 指纹 | 来源 | 实测日期 |
+|---|---|---|---|---|---|
+| `chrome` | Chrome 158.0.8127.108, macOS | `t13d1517h2_8daaf6152771_cb7bf5808d99` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | 实测 | 2026-12-05 |
+| `edge` | Edge 158, Windows | 与 `chrome` 相同 | 与 `chrome` 相同 | 由 Chrome 158 推导 | — |
+| `firefox` | Firefox 155, macOS | `t13d1517h2_8daaf6152771_3cbfd9057e0d` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | 公开资料 | — |
+| `safari` | Safari 26.6.2, macOS | `t13d2013h2_a09f3c656075_7f0f34a4126d` | `2:0;3:100;4:2097152;9:1\|10420225\|0\|m,s,a,p` | 实测 | 2026-12-05 |
+| `ios` | Safari 26.0, iOS | `t13d2015h2_a09f3c656075_c258b721e490` | 与 `safari` 相同 | 公开资料 | — |
+| `custom`, `random`, `golang` | — | 用户定义 / 随机 / Go | 与 Chrome 相同 | 无对应的单一浏览器 | — |
 
-**请求头。** 在 HTTP/2 下,请求携带的请求头也会按预设对应浏览器的顺序发送。例如 iOS Safari 依次是 `accept`、`sec-fetch-site`、`accept-encoding`、`sec-fetch-mode`、`user-agent`、`accept-language`、`sec-fetch-dest`;Chrome 以 `sec-ch-ua*` 系列开头;Firefox 以 `user-agent` 开头。代理只重新排序,从不添加请求头,所以不发送 `Accept` 的客户端依然不会发送(MCP 的 `fetch_url` 会发送浏览器页面加载用的请求头)。不在浏览器列表中的请求头按字母顺序排在后面。Firefox 与真实浏览器一样,把第一个请求放在流 15 上。顺序来自真实浏览器的抓包(curl-impersonate 的 `tests/signatures`,出处记录在 `hdrprofile/hdrprofile.go`);Edge 与 Chrome 相同。可用 `http2.header_order` 覆盖;`http.header_order` 仍然只作用于 HTTP/1.1。
+**实测**指在 macOS 26.6.2 上用真实浏览器打开 `https://tls.peet.ws/api/all` 得到的值(Chrome 以 headless 运行)。**公开资料**指 [curl-impersonate](https://github.com/lexiforest/curl-impersonate) `tests/signatures` 中真实浏览器的抓包:Firefox 取自 `firefox155.yaml`,密钥共享取自完整的 `firefox_144.0.0_linux.yaml` 抓包;iOS 取自 `safari_26.0_iOS.yaml`。各层的来源记录在 `browser/browser.go` 中。
+
+- uTLS 自带的 ClientHello 只到 Chrome 133、Firefox 120 和 Safari 16.0,因此各预设在 `fp/`(`chrome.go`、`firefox.go`、`safari.go`)中自行构建。Chrome 158 在 Chrome 133 的 ClientHello 基础上加入了 ML-DSA 签名算法和 `trust_anchors` 扩展。代理像 Chrome 一样声明 ML-DSA,但无法验证 ML-DSA 证书(目前没有已知的公开服务器使用)。
+- Chrome 的 trust anchor ID 来自其根证书库,独立于浏览器版本更新:请与浏览器一同重新测量。
+- iOS 26.0 的抓包与 macOS Safari 26.6 不同,不声明 X25519MLKEM768。之后的 iOS 版本可能会声明(iOS 未在本机实测)。
+- Firefox 未在本机实测。155 的签名并不完整,第一个请求与完整的 Firefox 144 抓包一样放在流 15 上。
+
+**请求头。** 在 HTTP/2 下,请求携带的请求头也会按预设对应浏览器的顺序发送。例如 Safari 依次是 `sec-fetch-dest`、`user-agent`、`accept`、`sec-fetch-site`、`sec-fetch-mode`、`accept-language`、`priority`、`accept-encoding`;Chrome 以 `sec-ch-ua*` 系列开头;Firefox 以 `user-agent` 开头。代理只重新排序,从不添加请求头,所以不发送 `Accept` 的客户端依然不会发送(MCP 的 `fetch_url` 会发送浏览器页面加载用的请求头)。不在浏览器列表中的请求头按字母顺序排在后面。Firefox 与真实浏览器一样,把第一个请求放在流 15 上。顺序与上表来自相同的实测和抓包(出处记录在 `hdrprofile/hdrprofile.go`);Edge 与 Chrome 相同。可用 `http2.header_order` 覆盖;`http.header_order` 仍然只作用于 HTTP/1.1。
 
 `config.yaml` 的 `http2:` 下设置的字段会对所有预设覆盖预设的值。如果你的 `config.yaml` 是从旧版本复制来的,仍然列出了 `settings`、`window_update` 和 `pseudo_header_order`,它们会固定为 Chrome 的值:想让它跟随预设,请删除这些字段。
 
@@ -389,17 +396,17 @@ HTTP/2 指纹由 TLS 预设决定。它就是 tls.peet.ws 返回的 `akamai_fing
 | `tls.preset` | 发送的 User-Agent |
 |---|---|
 | `chrome` | Chrome 158(macOS) |
-| `firefox` | Firefox 132(macOS) |
-| `safari` | Safari 17.2(macOS) |
+| `firefox` | Firefox 155(macOS) |
+| `safari` | Safari 26.6.2(macOS) |
 | `edge` | Edge 158(Windows) |
-| `ios` | iPhone / iOS 17.1 Safari |
+| `ios` | iPhone / iOS 26.0 Safari |
 | `random`、`golang`、`custom` | 不修改 — 原样转发客户端的 UA |
 
 `"random"` 是另一种独立的模式,无论 TLS 预设是什么,每个请求都会从内置列表中随机选择一个 UA。
 
 **Client Hints。** 在 auto 模式下,代理还会让 `sec-ch-ua*` 请求头与该 User-Agent 保持一致,避免代理背后的真实浏览器在伪装的品牌和版本旁边发出自己的真实值。对于 `chrome` 和 `edge`,只要客户端发送了 `sec-ch-ua`、`sec-ch-ua-mobile` 或 `sec-ch-ua-platform` 之一,三者都会被设为预设浏览器的值(macOS 上的 Chrome 158、Windows 上的 Edge 158),高熵提示(`sec-ch-ua-full-version-list`、`-platform-version`、`-arch`、`-model` 等)因描述的是真实浏览器和机器而被删除。对于 `firefox`、`safari` 和 `ios`,所有 `sec-ch-*` 请求头都会被删除(这些浏览器不发送 Client Hints)。代理从不添加提示,因此不发送提示的客户端(curl)仍然不会发送。对于 Chromium 系预设,`sec-ch-prefers-color-scheme` 等其他 `sec-ch-*` 原样通过。与 `navigator.userAgent` 一样,JavaScript 的 `navigator.userAgentData` 不受影响。
 
-> **注意:** `edge` 预设发送与 `chrome` 相同的 TLS ClientHello,`ios` 与 `safari` 相同(uTLS 中较旧的 Edge 85 / iOS 14 ClientHello 与 Edge 158、iOS 17 的 User-Agent 相矛盾)。因此它们的 JA3/JA4 值分别与 Chrome、Safari 一致。 `chrome` 和 `edge` 的 ClientHello 是 Chrome 158 的(2026-12-05 实测,JA4 `t13d1517h2_8daaf6152771_cb7bf5808d99`):在 uTLS 的 Chrome 133 ClientHello 基础上,加入 Chrome 158 新增的 ML-DSA 签名算法和 `trust_anchors` 扩展(`fp/chrome.go`)。
+> **注意:** `edge` 预设发送与 Chrome 相同的 ClientHello(Edge 基于 Chromium),因此其 JA3/JA4 值与 Chrome 一致。
 
 ### 自定义 TLS 指纹(`preset: "custom"`)
 
@@ -673,7 +680,7 @@ claude mcp add impersonate -- /path/to/impersonate-proxy/impersonate-mcp/imperso
 
 | 工具 | 说明 |
 |---|---|
-| `get_config` | 返回当前运行时设置(TLS 预设、`custom_hello`、User-Agent、客户端 IP、上游状态、主机过滤、`http2_fingerprint`、`fetch_allow_hosts`) |
+| `get_config` | 返回当前运行时设置(TLS 预设、`custom_hello`、User-Agent、客户端 IP、上游状态、主机过滤、`http2_fingerprint`、`browser_profile`、`fetch_allow_hosts`) |
 | `set_tls_preset` | 切换 TLS 预设(`chrome`、`firefox`、`safari` 等)。HTTP/2 指纹随之切换 |
 | `set_custom_hello` | 设置任意 ClientHello(密码套件、曲线、版本、扩展),并将预设切换为 `custom` |
 | `set_user_agent` | 设置 User-Agent(`""` = 保持原样,`"auto"` = 根据预设自动生成) |
@@ -706,6 +713,7 @@ claude mcp add impersonate -- /path/to/impersonate-proxy/impersonate-mcp/imperso
 ```
 impersonate-proxy/
 ├── main.go                   # 入口文件
+├── browser/browser.go        # 各预设模仿的浏览器、版本及来源
 ├── config/config.go          # YAML 配置结构体与默认值
 ├── fp/dialer.go              # uTLS dialer — TLS 指纹预设
 ├── h2fp/conn.go              # HTTP/2 帧处理器 — SETTINGS / WINDOW_UPDATE / 伪首部控制

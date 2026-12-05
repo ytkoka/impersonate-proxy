@@ -13,17 +13,15 @@ import (
 )
 
 var presets = map[string]utls.ClientHelloID{
-	// Chrome 158 is built per connection by chromeSpec (see specBuilders);
-	// uTLS's own Chrome hellos stop at 133.
+	// The browser presets are built per connection by specBuilders: uTLS's
+	// own hellos stop at Chrome 133, Firefox 120, Safari 16.0 and iOS 14,
+	// older than the browsers in package browser.
 	"chrome":  utls.HelloCustom,
-	"firefox": utls.HelloFirefox_Auto,
-	"safari":  utls.HelloSafari_Auto,
-	// Edge is Chromium-based and sends the same TLS as Chrome; utls.HelloEdge_Auto
-	// is an old Edge 85 hello that contradicts the Edge 158 User-Agent.
-	"edge": utls.HelloCustom,
-	// iOS Safari sends essentially the same TLS as macOS Safari; utls.HelloIOS_Auto
-	// is an old iOS 14 hello that contradicts the iOS 17 User-Agent.
-	"ios":    utls.HelloSafari_Auto,
+	"firefox": utls.HelloCustom,
+	"safari":  utls.HelloCustom,
+	// Edge is Chromium-based and sends the same TLS as Chrome.
+	"edge":   utls.HelloCustom,
+	"ios":    utls.HelloCustom,
 	"random": utls.HelloRandomized,
 	"golang": utls.HelloGolang,
 }
@@ -31,8 +29,11 @@ var presets = map[string]utls.ClientHelloID{
 // specBuilders build a fresh ClientHelloSpec per connection for the presets
 // that uTLS has no ClientHelloID for.
 var specBuilders = map[string]func() (*utls.ClientHelloSpec, error){
-	"chrome": chromeSpec,
-	"edge":   chromeSpec,
+	"chrome":  chromeSpec,
+	"edge":    chromeSpec,
+	"firefox": firefoxSpec,
+	"safari":  safariSpec,
+	"ios":     iosSpec,
 }
 
 func PresetNames() string {

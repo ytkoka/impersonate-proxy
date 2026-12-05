@@ -5,12 +5,15 @@ import (
 	"strings"
 	"testing"
 
+	"impersonate-proxy/browser"
 	"impersonate-proxy/config"
 )
 
 func TestApplyUserAgentAuto(t *testing.T) {
 	r := New(config.HTTPConfig{UserAgent: "auto"}, nil)
-	for preset, want := range presetUserAgents {
+	for _, preset := range browser.Presets() {
+		p, _ := browser.Get(preset)
+		want := p.UserAgent
 		req, _ := http.NewRequest("GET", "https://example.com", nil)
 		req.Header.Set("User-Agent", "curl/8.0")
 		r.Apply(req, preset)

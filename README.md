@@ -368,20 +368,27 @@ curl -s -X POST http://127.0.0.1:8081/api/config \
 
 ### Browser fingerprint reference
 
-The HTTP/2 fingerprint is chosen by the TLS preset. It is the `akamai_fingerprint` string tls.peet.ws reports: `SETTINGS | WINDOW_UPDATE | PRIORITY frames | pseudo-header order` (`m`=`:method`, `a`=`:authority`, `s`=`:scheme`, `p`=`:path`).
+Each TLS preset imitates one browser version in every layer: the TLS ClientHello, the HTTP/2 connection setup, the request headers and Client Hints, and, with `user_agent: "auto"`, the User-Agent. So the layers never contradict each other. The version is set in one place, `browser/browser.go`, and a test checks that every layer agrees with it. `get_config` (and `GET /api/config`) reports the preset's browser, version and the source of each layer as `browser_profile`, and the HTTP/2 fingerprint in effect as `http2_fingerprint`.
 
-| Browser | TLS preset | HTTP/2 fingerprint | Source |
-|---------|-----------|--------------------|--------|
-| Chrome 158 | `chrome` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | measured |
-| Edge (Chromium) | `edge` | same as Chrome | same network stack |
-| Firefox 133–148 | `firefox` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | published |
-| Safari 17 (macOS) | `safari` | `2:0;4:4194304;3:100\|10485760\|0\|m,s,p,a` | published |
-| Safari 17 (iOS) | `ios` | `2:0;4:2097152;3:100\|10485760\|0\|m,s,p,a` | published |
-| — | `custom`, `random`, `golang` | Chrome's | no single browser behind them |
+The HTTP/2 fingerprint is the `akamai_fingerprint` string tls.peet.ws reports: `SETTINGS | WINDOW_UPDATE | PRIORITY frames | pseudo-header order` (`m`=`:method`, `a`=`:authority`, `s`=`:scheme`, `p`=`:path`).
 
-"Measured" means observed from the real browser through tls.peet.ws; "published" means taken from [tls-client](https://github.com/bogdanfinn/tls-client) and [curl-impersonate](https://github.com/lexiforest/curl-impersonate), which record real browser traffic. The per-profile sources are in `h2fp/profiles.go`. The Safari/iOS profiles are Safari 17 to match the User-Agents the proxy sends for `user_agent: "auto"`; Safari 18.4 and later send `2:0;3:100;4:2097152;9:1|10420225|0|m,s,a,p`. `get_config` (and `GET /api/config`) reports the fingerprint in effect as `http2_fingerprint`.
+| Preset | Browser imitated | TLS (JA4) | HTTP/2 fingerprint | Source | Date |
+|---|---|---|---|---|---|
+| `chrome` | Chrome 158.0.8127.108, macOS | `t13d1517h2_8daaf6152771_cb7bf5808d99` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | measured | 2026-12-05 |
+| `edge` | Edge 158, Windows | same as `chrome` | same as `chrome` | derived from Chrome 158 | — |
+| `firefox` | Firefox 155, macOS | `t13d1517h2_8daaf6152771_3cbfd9057e0d` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | published | — |
+| `safari` | Safari 26.6.2, macOS | `t13d2013h2_a09f3c656075_7f0f34a4126d` | `2:0;3:100;4:2097152;9:1\|10420225\|0\|m,s,a,p` | measured | 2026-12-05 |
+| `ios` | Safari 26.0, iOS | `t13d2015h2_a09f3c656075_c258b721e490` | same as `safari` | published | — |
+| `custom`, `random`, `golang` | — | user-defined / random / Go | Chrome's | no single browser | — |
 
-**Request headers.** Over HTTP/2 the proxy also sends the headers a request carries in the order the preset's browser does — for example iOS Safari: `accept`, `sec-fetch-site`, `accept-encoding`, `sec-fetch-mode`, `user-agent`, `accept-language`, `sec-fetch-dest`; Chrome starts with the `sec-ch-ua*` headers; Firefox starts with `user-agent`. It only reorders: it never adds headers, so a client that doesn't send `Accept` still won't (the MCP `fetch_url` tool does send the browser's page-load headers). Headers that aren't in the browser's list follow, alphabetically. Firefox's first request goes out on stream 15, as the real browser does. The orders come from captures of the real browsers (curl-impersonate `tests/signatures`, listed in `hdrprofile/hdrprofile.go`); Edge's is Chrome's. Override with `http2.header_order`; `http.header_order` still sets the order for HTTP/1.1 only.
+**Measured** means the real browser loading `https://tls.peet.ws/api/all` on macOS 26.6.2 (Chrome run headless). **Published** means captures of real browsers in [curl-impersonate](https://github.com/lexiforest/curl-impersonate) `tests/signatures`: Firefox from `firefox155.yaml`, with the key shares from the full `firefox_144.0.0_linux.yaml` capture; iOS from `safari_26.0_iOS.yaml`. The sources of each layer are recorded in `browser/browser.go`.
+
+- uTLS's own ClientHellos stop at Chrome 133, Firefox 120 and Safari 16.0, so the presets build theirs in `fp/` (`chrome.go`, `firefox.go`, `safari.go`). Chrome 158 adds the ML-DSA signature algorithms and the `trust_anchors` extension to Chrome 133's hello. The proxy advertises ML-DSA like Chrome but cannot verify an ML-DSA certificate; no public server is known to use one.
+- Chrome's trust anchor IDs come from its root store, which Chrome updates apart from the browser version: re-measure them along with the browser.
+- The iOS 26.0 capture offers no X25519MLKEM768, unlike macOS Safari 26.6. Later iOS releases may; iOS is not measured here.
+- Firefox is not measured here. Its 155 signature is partial, and the first request goes out on stream 15 as in the full Firefox 144 capture.
+
+**Request headers.** Over HTTP/2 the proxy also sends the headers a request carries in the order the preset's browser does — for example Safari: `sec-fetch-dest`, `user-agent`, `accept`, `sec-fetch-site`, `sec-fetch-mode`, `accept-language`, `priority`, `accept-encoding`; Chrome starts with the `sec-ch-ua*` headers; Firefox starts with `user-agent`. It only reorders: it never adds headers, so a client that doesn't send `Accept` still won't (the MCP `fetch_url` tool does send the browser's page-load headers). Headers that aren't in the browser's list follow, alphabetically. Firefox's first request goes out on stream 15, as the real browser does. The orders come from the same measurements and captures as the profiles above (listed in `hdrprofile/hdrprofile.go`); Edge's is Chrome's. Override with `http2.header_order`; `http.header_order` still sets the order for HTTP/1.1 only.
 
 Fields set under `http2:` in `config.yaml` override the preset's value for every preset. If your `config.yaml` was copied from an older version and still lists `settings`, `window_update` and `pseudo_header_order`, those pin Chrome's values: delete them to follow the preset.
 
@@ -392,17 +399,17 @@ With `user_agent: "auto"` the proxy sets the User-Agent that matches the current
 | `tls.preset` | User-Agent sent |
 |---|---|
 | `chrome` | Chrome 158 (macOS) |
-| `firefox` | Firefox 132 (macOS) |
-| `safari` | Safari 17.2 (macOS) |
+| `firefox` | Firefox 155 (macOS) |
+| `safari` | Safari 26.6.2 (macOS) |
 | `edge` | Edge 158 (Windows) |
-| `ios` | iPhone / iOS 17.1 Safari |
+| `ios` | iPhone / iOS 26.0 Safari |
 | `random`, `golang`, `custom` | not modified — the client's own UA is passed through |
 
 `"random"` is a separate mode that picks a random UA from a built-in list on every request, regardless of the TLS preset.
 
 **Client Hints.** In auto mode the proxy also makes the `sec-ch-ua*` request headers agree with that User-Agent, so a real browser behind the proxy doesn't send its own brand and version next to the impersonated one. For `chrome` and `edge`, if the client sent `sec-ch-ua`, `sec-ch-ua-mobile` or `sec-ch-ua-platform`, all three are set to the preset browser's values (Chrome 158 on macOS, Edge 158 on Windows), and the high-entropy hints (`sec-ch-ua-full-version-list`, `-platform-version`, `-arch`, `-model`, …) are dropped, because they describe the client's real browser and machine. For `firefox`, `safari` and `ios` every `sec-ch-*` header is dropped: those browsers send no Client Hints. Hints are never added, so a client that sends none (curl) still sends none. Other `sec-ch-*` hints such as `sec-ch-prefers-color-scheme` pass through for Chromium presets. JavaScript's `navigator.userAgentData` is unaffected, like `navigator.userAgent`.
 
-> **Note:** The `edge` preset sends the same TLS ClientHello as `chrome`, and `ios` the same as `safari` (the older uTLS Edge 85 / iOS 14 hellos contradicted the Edge 158 and iOS 17 User-Agents). Their JA3/JA4 values therefore match Chrome and Safari respectively. The `chrome` and `edge` ClientHello is Chrome 158's (measured 2026-12-05, JA4 `t13d1517h2_8daaf6152771_cb7bf5808d99`): uTLS's Chrome 133 hello plus the ML-DSA signature algorithms and the `trust_anchors` extension Chrome 158 adds (`fp/chrome.go`).
+> **Note:** The `edge` preset sends Chrome's ClientHello (Edge is Chromium), so its JA3/JA4 values match Chrome's.
 
 ### Custom TLS fingerprint (`preset: "custom"`)
 
@@ -678,7 +685,7 @@ Or in any client's JSON config:
 
 | Tool | Description |
 |---|---|
-| `get_config` | Return the active runtime settings (TLS preset, `custom_hello`, User-Agent, client IP, upstream state, host filter, `http2_fingerprint`, `fetch_allow_hosts`) |
+| `get_config` | Return the active runtime settings (TLS preset, `custom_hello`, User-Agent, client IP, upstream state, host filter, `http2_fingerprint`, `browser_profile`, `fetch_allow_hosts`) |
 | `set_tls_preset` | Switch the TLS preset (`chrome`, `firefox`, `safari`, …). The HTTP/2 fingerprint switches with it |
 | `set_custom_hello` | Set an arbitrary ClientHello (cipher suites, curves, versions, extensions) and switch the preset to `custom` |
 | `set_user_agent` | Set the User-Agent (`""` = leave as is, `"auto"` = derive from the preset) |
@@ -711,6 +718,7 @@ Or in any client's JSON config:
 ```
 impersonate-proxy/
 ├── main.go                   # Entry point
+├── browser/browser.go        # Browser and version each preset imitates, with sources
 ├── config/config.go          # YAML config struct and defaults
 ├── fp/dialer.go              # uTLS dialer — TLS fingerprint presets
 ├── h2fp/conn.go              # HTTP/2 framer — SETTINGS / WINDOW_UPDATE / pseudo-header control

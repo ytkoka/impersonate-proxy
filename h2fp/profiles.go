@@ -20,10 +20,8 @@ import (
 //
 // The values are taken from observed browser traffic, not guessed. Each profile
 // says whether it was measured here or taken from a published source, and
-// which browser version it describes. The versions follow the User-Agents the
-// proxy sends for `user_agent: "auto"` (see package rewrite), so the layers do
-// not contradict each other. When a profile is updated, update that User-Agent
-// and the TLS preset together.
+// which browser version it describes. The versions are the ones package
+// browser sets for each preset, so the layers do not contradict each other.
 //
 // Sources:
 //   - [measured] Google Chrome 158.0.8127.108 (macOS), run headless with
@@ -36,10 +34,7 @@ import (
 //     wrapper scripts (--http2-settings, --http2-window-update,
 //     --http2-pseudo-headers-order).
 //   - [capture] the same project's tests/signatures/*.yaml: captures of real
-//     browsers (Chrome 131, Firefox 133/135/144, Safari 17.0 macOS, Safari 17.2
-//     iOS). They agree with every SETTINGS / WINDOW_UPDATE / pseudo-header value
-//     below, and are the source for the request-header order of the presets other
-//     than Chrome (package hdrprofile).
+//     browsers (Firefox 144 and 155, Safari 26.0 iOS, Safari 27).
 var profiles = map[string]config.HTTP2Config{
 	// Chrome / Chromium. [measured] Chrome 158 (and 156): SETTINGS 1:65536;2:0;4:6291456;6:262144,
 	// WINDOW_UPDATE 15663105, pseudo-headers m,a,s,p, and every HEADERS frame
@@ -52,14 +47,16 @@ var profiles = map[string]config.HTTP2Config{
 		HeadersPriority:   &config.H2Priority{DependsOn: 0, Weight: 256, Exclusive: true},
 	},
 
-	// Firefox 133-148: 1:65536;2:0;4:131072;5:16384 | 12517377 | 0 | m,p,a,s.
-	// [tls-client] Firefox_133, _135, _147 and _148 agree on all of it. Firefox up
-	// to about 123 also sent PRIORITY frames (streams 3,5,7,9,11); current
-	// versions don't. Not measured here (no Firefox on the build machine), and
-	// the sources disagree about a HEADERS priority, so none is sent.
+	// Firefox 155: 1:65536;2:0;4:131072;5:16384 | 12517377 | 0 | m,p,a,s.
+	// [capture] firefox155.yaml and firefox_144.0.0_linux.yaml agree, as do
+	// [tls-client] Firefox_133 to _148. Firefox up to about 123 also sent
+	// PRIORITY frames (streams 3,5,7,9,11); current versions don't. Not measured
+	// here (no Firefox on the build machine), and the sources disagree about a
+	// HEADERS priority, so none is sent.
 	//
 	// The first request goes out on stream 15, not 1: [capture] of Firefox 133,
-	// 135 and 144 (curl-impersonate tests/signatures/firefox_*.yaml).
+	// 135 and 144. The 155 signature says stream 1, but it is curl-impersonate's
+	// target definition of a fetch() request, not a full capture.
 	"firefox": {
 		Settings:          []config.H2Setting{{ID: 1, Val: 65536}, {ID: 2, Val: 0}, {ID: 4, Val: 131072}, {ID: 5, Val: 16384}},
 		WindowUpdate:      12517377,
@@ -67,29 +64,23 @@ var profiles = map[string]config.HTTP2Config{
 		FirstStreamID:     15,
 	},
 
-	// Safari 17 on macOS: 2:0;4:4194304;3:100 | 10485760 | 0 | m,s,p,a.
-	// [curl-impersonate] curl_safari170; [capture] safari_17.0_macOS.yaml. Note the order is
-	// ENABLE_PUSH, INITIAL_WINDOW_SIZE, MAX_CONCURRENT_STREAMS.
-	//
-	// Newer Safari differs: 18.4 and 26 send 2:0;3:100;4:2097152;9:1 | 10420225 |
-	// 0 | m,s,a,p ([curl-impersonate] curl_safari184 / curl_safari260 and
-	// [tls-client] Safari_IOS_18_5 / _26_0). It is not used because the
-	// User-Agent this proxy sends for the preset is Safari 17.2.
+	// Safari 26 on macOS: 2:0;3:100;4:2097152;9:1 | 10420225 | 0 | m,s,a,p.
+	// [measured] Safari 26.6.2. Setting 9 is SETTINGS_NO_RFC7540_PRIORITIES;
+	// HEADERS frames carry no priority. Safari 18.4 to 27 send the same
+	// ([curl-impersonate] curl_safari184, curl_safari260, safari270.yaml).
+	// Safari 17 sent 2:0;4:4194304;3:100 | 10485760 | m,s,p,a.
 	"safari": {
-		Settings:          []config.H2Setting{{ID: 2, Val: 0}, {ID: 4, Val: 4194304}, {ID: 3, Val: 100}},
-		WindowUpdate:      10485760,
-		PseudoHeaderOrder: []string{"method", "scheme", "path", "authority"},
+		Settings:          []config.H2Setting{{ID: 2, Val: 0}, {ID: 3, Val: 100}, {ID: 4, Val: 2097152}, {ID: 9, Val: 1}},
+		WindowUpdate:      10420225,
+		PseudoHeaderOrder: []string{"method", "scheme", "authority", "path"},
 	},
 
-	// Safari on iOS 17: 2:0;4:2097152;3:100 | 10485760 | 0 | m,s,p,a. Three
-	// sources agree: [capture] safari_17.2_iOS.yaml, [curl-impersonate]
-	// curl_safari172_ios and [tls-client] Safari_IOS_17_0. Not measured here (no
-	// iOS device or Simulator available). It differs from macOS Safari 17 in INITIAL_WINDOW_SIZE. iOS 18.4+
-	// uses the newer values described under "safari".
+	// Safari 26 on iOS: the same as macOS. [capture] safari_26.0_iOS.yaml.
+	// Not measured here (no iOS device or Simulator available).
 	"ios": {
-		Settings:          []config.H2Setting{{ID: 2, Val: 0}, {ID: 4, Val: 2097152}, {ID: 3, Val: 100}},
-		WindowUpdate:      10485760,
-		PseudoHeaderOrder: []string{"method", "scheme", "path", "authority"},
+		Settings:          []config.H2Setting{{ID: 2, Val: 0}, {ID: 3, Val: 100}, {ID: 4, Val: 2097152}, {ID: 9, Val: 1}},
+		WindowUpdate:      10420225,
+		PseudoHeaderOrder: []string{"method", "scheme", "authority", "path"},
 	},
 }
 
@@ -97,6 +88,13 @@ func init() {
 	// Edge is Chromium: same network stack, same HTTP/2 connection setup as
 	// Chrome (the `edge` TLS preset is Chrome's ClientHello for the same reason).
 	profiles["edge"] = profiles["chrome"]
+}
+
+// HasProfile reports whether preset has an HTTP/2 profile of its own (rather
+// than falling back to Chrome's).
+func HasProfile(preset string) bool {
+	_, ok := profiles[preset]
+	return ok
 }
 
 // defaultProfile is used for presets that don't imitate one browser: custom

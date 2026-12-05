@@ -175,10 +175,10 @@ func TestWireMatchesProfile(t *testing.T) {
 			[]string{"user-agent", "accept", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "accept-encoding", "accept-language", "x-unlisted"}},
 		{"firefox", "1:65536;2:0;4:131072;5:16384", 12517377, []string{":method", ":path", ":authority", ":scheme"}, false, 15,
 			[]string{"user-agent", "accept", "accept-language", "accept-encoding", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "x-unlisted"}},
-		{"safari", "2:0;4:4194304;3:100", 10485760, []string{":method", ":scheme", ":path", ":authority"}, false, 1,
-			[]string{"accept", "sec-fetch-site", "accept-encoding", "sec-fetch-mode", "user-agent", "accept-language", "sec-fetch-dest", "x-unlisted"}},
-		{"ios", "2:0;4:2097152;3:100", 10485760, []string{":method", ":scheme", ":path", ":authority"}, false, 1,
-			[]string{"accept", "sec-fetch-site", "accept-encoding", "sec-fetch-mode", "user-agent", "accept-language", "sec-fetch-dest", "x-unlisted"}},
+		{"safari", "2:0;3:100;4:2097152;9:1", 10420225, []string{":method", ":scheme", ":authority", ":path"}, false, 1,
+			[]string{"sec-fetch-dest", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode", "accept-language", "accept-encoding", "x-unlisted"}},
+		{"ios", "2:0;3:100;4:2097152;9:1", 10420225, []string{":method", ":scheme", ":authority", ":path"}, false, 1,
+			[]string{"sec-fetch-dest", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode", "accept-language", "accept-encoding", "x-unlisted"}},
 	} {
 		t.Run(tc.preset, func(t *testing.T) {
 			w := observe(t, Resolve(tc.preset, config.HTTP2Config{Enabled: true}))

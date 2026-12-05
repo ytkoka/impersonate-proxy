@@ -368,20 +368,27 @@ curl -s -X POST http://127.0.0.1:8081/api/config \
 
 ### ブラウザ別フィンガープリント早見表
 
-HTTP/2フィンガープリントはTLSプリセットで決まります。tls.peet.ws が `akamai_fingerprint` として返す `SETTINGS | WINDOW_UPDATE | PRIORITYフレーム | 疑似ヘッダー順` の文字列です(`m`=`:method`、`a`=`:authority`、`s`=`:scheme`、`p`=`:path`)。
+各TLSプリセットは、TLS ClientHello、HTTP/2の接続設定、リクエストヘッダーとClient Hints、`user_agent: "auto"` ならUser-Agentまで、すべてのレイヤーで1つのブラウザの1つのバージョンを模倣します。レイヤー同士が矛盾することはありません。バージョンは `browser/browser.go` の1か所で決め、すべてのレイヤーがそれと一致することをテストで確認しています。`get_config`(と `GET /api/config`)は、プリセットのブラウザ・バージョン・各レイヤーの出典を `browser_profile` として、有効なHTTP/2フィンガープリントを `http2_fingerprint` として返します。
 
-| ブラウザ | TLSプリセット | HTTP/2フィンガープリント | 出典 |
-|---------|-----------|--------------------|------|
-| Chrome 158 | `chrome` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | 実測 |
-| Edge(Chromium) | `edge` | Chromeと同じ | 同一のネットワークスタック |
-| Firefox 133〜148 | `firefox` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | 公開情報 |
-| Safari 17(macOS) | `safari` | `2:0;4:4194304;3:100\|10485760\|0\|m,s,p,a` | 公開情報 |
-| Safari 17(iOS) | `ios` | `2:0;4:2097152;3:100\|10485760\|0\|m,s,p,a` | 公開情報 |
-| — | `custom`、`random`、`golang` | Chromeと同じ | 対応する単一のブラウザがないため |
+HTTP/2フィンガープリントは、tls.peet.ws が `akamai_fingerprint` として返す `SETTINGS | WINDOW_UPDATE | PRIORITYフレーム | 疑似ヘッダー順序` の文字列です(`m`=`:method`、`a`=`:authority`、`s`=`:scheme`、`p`=`:path`)。
 
-「実測」は実ブラウザを tls.peet.ws 経由で観測した値、「公開情報」は実ブラウザの通信を記録している [tls-client](https://github.com/bogdanfinn/tls-client) と [curl-impersonate](https://github.com/lexiforest/curl-impersonate) から採った値です。各プロファイルの出典は `h2fp/profiles.go` にあります。Safari/iOS は、`user_agent: "auto"` で送るUser-Agentに合わせて Safari 17 です。Safari 18.4 以降は `2:0;3:100;4:2097152;9:1|10420225|0|m,s,a,p` を送ります。有効なフィンガープリントは `get_config`(と `GET /api/config`)の `http2_fingerprint` で確認できます。
+| プリセット | 模倣するブラウザ | TLS(JA4) | HTTP/2フィンガープリント | 出典 | 実測日 |
+|---|---|---|---|---|---|
+| `chrome` | Chrome 158.0.8127.108, macOS | `t13d1517h2_8daaf6152771_cb7bf5808d99` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | 実測 | 2026-12-05 |
+| `edge` | Edge 158, Windows | `chrome` と同じ | `chrome` と同じ | Chrome 158 から導出 | — |
+| `firefox` | Firefox 155, macOS | `t13d1517h2_8daaf6152771_3cbfd9057e0d` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | 公開情報 | — |
+| `safari` | Safari 26.6.2, macOS | `t13d2013h2_a09f3c656075_7f0f34a4126d` | `2:0;3:100;4:2097152;9:1\|10420225\|0\|m,s,a,p` | 実測 | 2026-12-05 |
+| `ios` | Safari 26.0, iOS | `t13d2015h2_a09f3c656075_c258b721e490` | `safari` と同じ | 公開情報 | — |
+| `custom`, `random`, `golang` | — | ユーザー定義 / ランダム / Go | Chromeと同じ | 単一のブラウザなし | — |
 
-**リクエストヘッダー。** HTTP/2では、リクエストが持つヘッダーも、プリセットのブラウザが送る順序で送ります。たとえばiOS Safariは `accept`、`sec-fetch-site`、`accept-encoding`、`sec-fetch-mode`、`user-agent`、`accept-language`、`sec-fetch-dest` の順、Chromeは `sec-ch-ua*` 系から、Firefoxは `user-agent` から始まります。行うのは並べ替えだけで、ヘッダーを追加することはありません。`Accept` を送らないクライアントは、そのままです(MCPの `fetch_url` はブラウザのページ読み込み用ヘッダーを送ります)。ブラウザの一覧にないヘッダーは、その後にアルファベット順で続きます。Firefoxは実物と同じく、最初のリクエストをストリーム15で送ります。順序は実ブラウザのキャプチャ(curl-impersonate の `tests/signatures`。出典は `hdrprofile/hdrprofile.go` に記載)に基づき、EdgeはChromeと同じです。`http2.header_order` で上書きできます。`http.header_order` は引き続きHTTP/1.1専用です。
+**実測**は、macOS 26.6.2 上の実ブラウザで `https://tls.peet.ws/api/all` を開いて得た値です(Chromeはheadless)。**公開情報**は [curl-impersonate](https://github.com/lexiforest/curl-impersonate) の `tests/signatures` にある実ブラウザのキャプチャです。Firefoxは `firefox155.yaml` に、キーシェアを完全な `firefox_144.0.0_linux.yaml` のキャプチャから補ったもの、iOSは `safari_26.0_iOS.yaml` です。各レイヤーの出典は `browser/browser.go` に記録しています。
+
+- uTLS自身のClientHelloは Chrome 133、Firefox 120、Safari 16.0 までなので、各プリセットは `fp/`(`chrome.go`、`firefox.go`、`safari.go`)で独自に組み立てています。Chrome 158 は、Chrome 133 のClientHelloにML-DSA署名アルゴリズムと `trust_anchors` 拡張を加えたものです。プロキシはChromeと同じくML-DSAを提示しますが、ML-DSA証明書は検証できません(使っている公開サーバーは知られていません)。
+- Chromeのtrust anchor IDはルートストア由来で、ブラウザのバージョンとは別に更新されます。ブラウザと一緒に再測定してください。
+- iOS 26.0 のキャプチャは、macOS Safari 26.6 と違って X25519MLKEM768 を提示しません。以降のiOSでは提示する可能性があります(iOSは実測していません)。
+- Firefoxは実測していません。155 のシグネチャは部分的なもので、最初のリクエストは完全な Firefox 144 のキャプチャと同じくストリーム15で送ります。
+
+**リクエストヘッダー。** HTTP/2では、リクエストが持つヘッダーも、プリセットのブラウザが送る順序で送ります。たとえばSafariは `sec-fetch-dest`、`user-agent`、`accept`、`sec-fetch-site`、`sec-fetch-mode`、`accept-language`、`priority`、`accept-encoding` の順、Chromeは `sec-ch-ua*` 系から、Firefoxは `user-agent` から始まります。行うのは並べ替えだけで、ヘッダーを追加することはありません。`Accept` を送らないクライアントは、そのままです(MCPの `fetch_url` はブラウザのページ読み込み用ヘッダーを送ります)。ブラウザの一覧にないヘッダーは、その後にアルファベット順で続きます。Firefoxは実物と同じく、最初のリクエストをストリーム15で送ります。順序は上の表と同じ実測・キャプチャに基づき(出典は `hdrprofile/hdrprofile.go` に記載)、EdgeはChromeと同じです。`http2.header_order` で上書きできます。`http.header_order` は引き続きHTTP/1.1専用です。
 
 `config.yaml` の `http2:` に書いた項目は、すべてのプリセットでプリセットの値を上書きします。古いバージョンからコピーした `config.yaml` に `settings`・`window_update`・`pseudo_header_order` が残っている場合、それらがChromeの値を固定してしまうので、プリセットに連動させたいときは削除してください。
 
@@ -392,17 +399,17 @@ HTTP/2フィンガープリントはTLSプリセットで決まります。tls.p
 | `tls.preset` | 送信されるUser-Agent |
 |---|---|
 | `chrome` | Chrome 158(macOS) |
-| `firefox` | Firefox 132(macOS) |
-| `safari` | Safari 17.2(macOS) |
+| `firefox` | Firefox 155(macOS) |
+| `safari` | Safari 26.6.2(macOS) |
 | `edge` | Edge 158(Windows) |
-| `ios` | iPhone / iOS 17.1 Safari |
+| `ios` | iPhone / iOS 26.0 Safari |
 | `random`, `golang`, `custom` | 変更しない — クライアントのUAをそのまま通す |
 
 `"random"` は別のモードで、TLSプリセットに関係なく、リクエストごとに内蔵リストからランダムなUAを選びます。
 
 **Client Hints。** autoモードでは、`sec-ch-ua*` リクエストヘッダーもそのUser-Agentに合わせます。プロキシの背後にある実ブラウザが、偽装したブランド・バージョンと並べて自分の本当の値を送ってしまうのを防ぐためです。`chrome` と `edge` では、クライアントが `sec-ch-ua`、`sec-ch-ua-mobile`、`sec-ch-ua-platform` のいずれかを送っていれば、3つともプリセットのブラウザの値(macOS の Chrome 158、Windows の Edge 158)にし、高エントロピーのヒント(`sec-ch-ua-full-version-list`、`-platform-version`、`-arch`、`-model` など)は実ブラウザと実マシンを表すため削除します。`firefox`、`safari`、`ios` では `sec-ch-*` ヘッダーをすべて削除します(これらのブラウザはClient Hintsを送りません)。ヒントを追加することはないので、何も送らないクライアント(curl)はそのままです。Chromium系プリセットでは `sec-ch-prefers-color-scheme` など他の `sec-ch-*` はそのまま通します。JavaScriptの `navigator.userAgentData` は `navigator.userAgent` と同様に変わりません。
 
-> **注意:** `edge` プリセットは `chrome` と同じTLS ClientHello、`ios` は `safari` と同じClientHelloを送信します(uTLSの古いEdge 85 / iOS 14のClientHelloは、Edge 158やiOS 17のUser-Agentと矛盾していたため)。そのため、JA3/JA4の値はそれぞれChrome・Safariと一致します。 `chrome` と `edge` のClientHelloは Chrome 158 のものです(2026-12-05 実測、JA4 `t13d1517h2_8daaf6152771_cb7bf5808d99`)。uTLSのChrome 133のClientHelloに、Chrome 158 で加わったML-DSA署名アルゴリズムと `trust_anchors` 拡張を足しています(`fp/chrome.go`)。
+> **注意:** `edge` プリセットはChromeと同じClientHelloを送ります(EdgeはChromium系のため)。JA3/JA4の値はChromeと同じです。
 
 ### カスタムTLSフィンガープリント(`preset: "custom"`)
 
@@ -676,7 +683,7 @@ claude mcp add impersonate -- /path/to/impersonate-proxy/impersonate-mcp/imperso
 
 | ツール | 説明 |
 |---|---|
-| `get_config` | 現在の実行時設定(TLSプリセット、`custom_hello`、User-Agent、クライアントIP、アップストリーム状態、ホストフィルタ、`http2_fingerprint`、`fetch_allow_hosts`)を返す |
+| `get_config` | 現在の実行時設定(TLSプリセット、`custom_hello`、User-Agent、クライアントIP、アップストリーム状態、ホストフィルタ、`http2_fingerprint`、`browser_profile`、`fetch_allow_hosts`)を返す |
 | `set_tls_preset` | TLSプリセット(`chrome`、`firefox`、`safari` など)を切り替える。HTTP/2フィンガープリントも連動して切り替わる |
 | `set_custom_hello` | 任意のClientHello(暗号スイート・曲線・バージョン・拡張)を設定し、プリセットを `custom` にする |
 | `set_user_agent` | User-Agentを設定する(`""` = そのまま、`"auto"` = プリセットから自動決定) |
@@ -709,6 +716,7 @@ claude mcp add impersonate -- /path/to/impersonate-proxy/impersonate-mcp/imperso
 ```
 impersonate-proxy/
 ├── main.go                   # エントリーポイント
+├── browser/browser.go        # 各プリセットが模倣するブラウザとバージョン、出典
 ├── config/config.go          # YAML設定の構造体とデフォルト値
 ├── fp/dialer.go              # uTLSダイアラー — TLSフィンガープリントのプリセット
 ├── h2fp/conn.go              # HTTP/2フレーマー — SETTINGS / WINDOW_UPDATE / 疑似ヘッダー制御

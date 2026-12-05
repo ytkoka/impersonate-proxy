@@ -8,8 +8,8 @@ import (
 
 func TestOrderPerPreset(t *testing.T) {
 	for preset, want := range map[string][]string{
-		"ios":     {"accept", "sec-fetch-site", "accept-encoding", "sec-fetch-mode", "user-agent", "accept-language", "sec-fetch-dest"},
-		"safari":  {"accept", "sec-fetch-site", "accept-encoding", "sec-fetch-mode", "user-agent", "accept-language", "sec-fetch-dest"},
+		"ios":     {"sec-fetch-dest", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode", "accept-language", "priority", "accept-encoding"},
+		"safari":  {"sec-fetch-dest", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode", "accept-language", "priority", "accept-encoding"},
 		"firefox": {"user-agent", "accept", "accept-language", "accept-encoding", "upgrade-insecure-requests", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user", "priority", "te"},
 		"chrome": {"sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "upgrade-insecure-requests", "user-agent", "accept",
 			"sec-fetch-site", "sec-fetch-mode", "sec-fetch-user", "sec-fetch-dest", "accept-encoding", "accept-language", "priority"},
@@ -66,9 +66,9 @@ func TestNavigationHasValuesAndNoUserAgent(t *testing.T) {
 			t.Errorf("%s: %d defaults for %d ordered headers", p, len(hs), len(Order(p)))
 		}
 	}
-	// The iOS Safari 17.2 capture: Accept-Encoding includes br, but not zstd.
+	// Safari 26 (macOS measured, iOS captured) added zstd.
 	for _, h := range Navigation("ios") {
-		if h.Name == "accept-encoding" && h.Value != "gzip, deflate, br" {
+		if h.Name == "accept-encoding" && h.Value != "gzip, deflate, br, zstd" {
 			t.Errorf("ios accept-encoding = %q", h.Value)
 		}
 	}

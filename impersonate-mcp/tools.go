@@ -43,7 +43,8 @@ func registerTools(srv *mcp.Server, mgmt *mgmtClient, v *verifier, f *fetcher, r
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "get_config",
 		Description: "Return the proxy's active runtime settings: TLS preset, custom_hello, User-Agent, client IP, upstream state (proxy names only), host filter, " +
-			"http2_fingerprint (the HTTP/2 fingerprint now in effect) and fetch_allow_hosts.",
+			"http2_fingerprint (the HTTP/2 fingerprint now in effect), browser_profile (the browser and version the preset imitates, " +
+			"with the source of each layer) and fetch_allow_hosts.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, config.ActiveConfig, error) {
 		cfg, err := mgmt.GetConfig(ctx)

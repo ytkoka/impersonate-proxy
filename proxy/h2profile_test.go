@@ -30,7 +30,7 @@ func setPreset(t *testing.T, s *Server, preset string) {
 
 const (
 	chromeH2 = "1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p"
-	iosH2    = "2:0;4:2097152;3:100|10485760|0|m,s,p,a"
+	iosH2    = "2:0;3:100;4:2097152;9:1|10420225|0|m,s,a,p"
 )
 
 // Switching the TLS preset at runtime switches the HTTP/2 fingerprint used for

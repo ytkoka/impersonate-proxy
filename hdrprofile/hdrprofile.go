@@ -8,23 +8,23 @@
 // the Client Hints (ClientHints) to replace a real browser's own with the ones
 // matching the User-Agent `user_agent: "auto"` sends.
 //
-// The data is a top-level navigation GET, copied from captures of the real
-// browsers in github.com/lexiforest/curl-impersonate, tests/signatures/:
+// The data is a top-level navigation GET of the browser and version package
+// browser sets for the preset:
 //
-//	chrome / edge  measured here: Google Chrome 158.0.8127.108 (macOS),
-//	               headless, https://tls.peet.ws/api/all, 2026-12-05
-//	               (accept-language set to en-US, as the browser's locale
-//	               decides it)
-//	firefox        firefox_133.0.3_linux.yaml, firefox_135.0.1_linux.yaml,
-//	               firefox_144.0.0_linux.yaml (same headers in all three)
-//	safari         safari_17.0_macOS.yaml
-//	ios            safari_17.2_iOS.yaml
-//
-// Versions follow the User-Agents the proxy sends for `user_agent: "auto"`
-// (Chrome 158, Edge 158, Firefox 132, Safari 17.2, iOS 17.1); the captures are
-// the nearest published ones. Edge has no capture: it is Chrome 158's header
-// set with Edge's brand in sec-ch-ua (Chromium derives the GREASE brand and the
-// brand order from the major version alone), which is derived, not captured.
+//	chrome         measured: Chrome 158.0.8127.108 (macOS), tls.peet.ws,
+//	               2026-12-05 (accept-language set to en-US, as the browser's
+//	               locale decides it)
+//	edge           derived: Chrome 158's header set with Edge's brand in
+//	               sec-ch-ua (Chromium derives the GREASE brand and the brand
+//	               order from the major version alone) and the Windows platform
+//	firefox        github.com/lexiforest/curl-impersonate tests/signatures/
+//	               firefox_144.0.0_linux.yaml (macOS; 133 and 135 send the same).
+//	               The Firefox 155 signature there is a fetch() request, not a
+//	               navigation; its common headers are in the same order.
+//	safari         measured: Safari 26.6.2 (macOS), tls.peet.ws, 2026-12-05
+//	               (accept-language set to en-US)
+//	ios            curl-impersonate tests/signatures/safari_26.0_iOS.yaml,
+//	               the same as macOS Safari 26
 package hdrprofile
 
 import "strings"
@@ -67,15 +67,16 @@ var firefox = []Header{
 	{"te", "trailers"},
 }
 
-// Safari 17 on macOS and iOS send the same headers in the same order.
+// Safari 26 on macOS and iOS send the same headers in the same order.
 var safari = []Header{
+	{"sec-fetch-dest", "document"},
+	{"user-agent", ""},
 	{"accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"},
 	{"sec-fetch-site", "none"},
-	{"accept-encoding", "gzip, deflate, br"},
 	{"sec-fetch-mode", "navigate"},
-	{"user-agent", ""},
 	{"accept-language", "en-US,en;q=0.9"},
-	{"sec-fetch-dest", "document"},
+	{"priority", "u=0, i"},
+	{"accept-encoding", "gzip, deflate, br, zstd"},
 }
 
 var profiles = map[string][]Header{

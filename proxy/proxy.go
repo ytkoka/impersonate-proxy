@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"impersonate-proxy/browser"
 	"impersonate-proxy/config"
 	"impersonate-proxy/filter"
 	"impersonate-proxy/fp"
@@ -102,7 +103,15 @@ func (s *Server) GetActiveConfig() config.ActiveConfig {
 		FetchAllowHosts: slices.Clone(fetchAllow),
 
 		HTTP2Fingerprint: h2fp.Fingerprint(h2),
+		BrowserProfile:   browserProfile(tls.Preset),
 	}
+}
+
+func browserProfile(preset string) *browser.Profile {
+	if p, ok := browser.Get(preset); ok {
+		return &p
+	}
+	return nil
 }
 
 // UpdateConfig applies a partial update to the runtime-mutable settings. A

@@ -613,9 +613,10 @@ func TestFetchSendsTheBrowsersPageLoadHeaders(t *testing.T) {
 	}{
 		{"ios", map[string]string{
 			"accept":          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-			"accept-encoding": "gzip, deflate, br",
+			"accept-encoding": "gzip, deflate, br, zstd",
 			"sec-fetch-site":  "none", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document",
-		}, []string{"sec-ch-ua", "te", "priority"}},
+			"priority": "u=0, i",
+		}, []string{"sec-ch-ua", "te", "upgrade-insecure-requests"}},
 		{"chrome", map[string]string{
 			"accept-encoding":  "gzip, deflate, br, zstd",
 			"sec-ch-ua-mobile": "?0", "upgrade-insecure-requests": "1", "priority": "u=0, i",

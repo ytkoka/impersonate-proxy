@@ -4,6 +4,8 @@ import (
 	"os"
 
 	"gopkg.in/yaml.v3"
+
+	"impersonate-proxy/browser"
 )
 
 type Config struct {
@@ -58,6 +60,12 @@ type ActiveConfig struct {
 	// akamai_fingerprint. It follows the TLS preset unless config.yaml pins
 	// http2 values. Read-only.
 	HTTP2Fingerprint string `json:"http2_fingerprint"`
+
+	// BrowserProfile is the browser the TLS preset imitates in every layer
+	// (TLS, HTTP/2, headers, User-Agent): its version, platform, auto
+	// User-Agent and the source of each layer. Nil for presets that imitate
+	// no single browser (custom, random, golang). Read-only.
+	BrowserProfile *browser.Profile `json:"browser_profile"`
 }
 
 // ConfigPatch is a partial update to the runtime-mutable settings, as decoded
