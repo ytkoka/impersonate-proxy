@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	version = "0.1.0"
+	version = "0.2.0"
 
 	defaultMgmtURL   = "http://127.0.0.1:8081"
 	defaultVerifyURL = "https://tls.peet.ws/api/all"

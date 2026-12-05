@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "impersonate-mcp",
   "display_name": "Impersonate Proxy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Drive a running impersonate-proxy: switch TLS/HTTP2 fingerprints, User-Agent, client IP and upstream, then verify and fetch.",
   "long_description": "An MCP server that controls a running [impersonate-proxy](https://github.com/ytkoka/impersonate-proxy) through its management API. Switch the TLS (JA3/JA4) and HTTP/2 fingerprint, User-Agent, spoofed client IP and upstream proxy, then verify what a server actually sees and fetch pages through the proxy.\n\n**Requires a running impersonate-proxy** (management API on `http://127.0.0.1:8081` by default). Intended for authorized security testing of WAF and bot-detection systems you own or have explicit permission to test.",
   "author": {
