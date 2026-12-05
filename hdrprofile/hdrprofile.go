@@ -1,10 +1,12 @@
 // Package hdrprofile holds the request headers real browsers send, per TLS
 // preset: which headers, with what default values, in which order.
 //
-// Two consumers share it: the proxy orders the headers of HTTP/2 requests the
+// The proxy and the MCP server share it: the proxy orders the headers of HTTP/2 requests the
 // way the preset's browser does, and the MCP server's fetch_url sends the same
 // headers a browser sends for a top-level page load, so a fetched page looks
-// like a browser navigation and not like a bare Go client.
+// like a browser navigation and not like a bare Go client. The proxy also uses
+// the Client Hints (ClientHints) to replace a real browser's own with the ones
+// matching the User-Agent `user_agent: "auto"` sends.
 //
 // The data is a top-level navigation GET, copied from captures of the real
 // browsers in github.com/lexiforest/curl-impersonate, tests/signatures/:
@@ -114,6 +116,29 @@ func Order(preset string) []string {
 	out := make([]string, len(p))
 	for i, h := range p {
 		out[i] = h.Name
+	}
+	return out
+}
+
+// lowEntropyHints are the User-Agent Client Hints Chromium sends on every
+// secure request without the server asking (Accept-CH).
+var lowEntropyHints = []string{"sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"}
+
+// ClientHints returns the low-entropy User-Agent Client Hints the preset's
+// browser sends, matching its User-Agent, or nil for a browser that sends none
+// (Firefox and Safari don't implement Client Hints).
+func ClientHints(preset string) []Header {
+	p, ok := profiles[preset]
+	if !ok {
+		return nil
+	}
+	var out []Header
+	for _, name := range lowEntropyHints {
+		for _, h := range p {
+			if h.Name == name {
+				out = append(out, h)
+			}
+		}
 	}
 	return out
 }

@@ -400,6 +400,8 @@ With `user_agent: "auto"` the proxy sets the User-Agent that matches the current
 
 `"random"` is a separate mode that picks a random UA from a built-in list on every request, regardless of the TLS preset.
 
+**Client Hints.** In auto mode the proxy also makes the `sec-ch-ua*` request headers agree with that User-Agent, so a real browser behind the proxy doesn't send its own brand and version next to the impersonated one. For `chrome` and `edge`, if the client sent `sec-ch-ua`, `sec-ch-ua-mobile` or `sec-ch-ua-platform`, all three are set to the preset browser's values (Chrome 131 on macOS, Edge 131 on Windows), and the high-entropy hints (`sec-ch-ua-full-version-list`, `-platform-version`, `-arch`, `-model`, …) are dropped, because they describe the client's real browser and machine. For `firefox`, `safari` and `ios` every `sec-ch-*` header is dropped: those browsers send no Client Hints. Hints are never added, so a client that sends none (curl) still sends none. Other `sec-ch-*` hints such as `sec-ch-prefers-color-scheme` pass through for Chromium presets. JavaScript's `navigator.userAgentData` is unaffected, like `navigator.userAgent`.
+
 > **Note:** The `edge` preset sends the same TLS ClientHello as `chrome`, and `ios` the same as `safari` (the older uTLS Edge 85 / iOS 14 hellos contradicted the Edg/131 and iOS 17 User-Agents). Their JA3/JA4 values therefore match Chrome and Safari respectively.
 
 ### Custom TLS fingerprint (`preset: "custom"`)

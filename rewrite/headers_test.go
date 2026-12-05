@@ -2,6 +2,7 @@ package rewrite
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"impersonate-proxy/config"
@@ -24,6 +25,89 @@ func TestApplyUserAgentAuto(t *testing.T) {
 		if got := req.Header.Get("User-Agent"); got != "curl/8.0" {
 			t.Errorf("preset %s: UA should pass through, got %q", preset, got)
 		}
+	}
+}
+
+// A real Chrome behind the proxy sends its own Client Hints; with user_agent
+// "auto" they must describe the impersonated browser, not the real one.
+func TestApplyAutoAlignsClientHints(t *testing.T) {
+	r := New(config.HTTPConfig{UserAgent: "auto"}, nil)
+	realChrome := func() *http.Request {
+		req, _ := http.NewRequest("GET", "https://example.com", nil)
+		req.Header.Set("User-Agent", "Mozilla/5.0 ... Chrome/156.0.0.0 Safari/537.36")
+		req.Header.Set("sec-ch-ua", `"Google Chrome";v="156", "Chromium";v="156", "Not.A/Brand";v="99"`)
+		req.Header.Set("sec-ch-ua-mobile", "?0")
+		req.Header.Set("sec-ch-ua-platform", `"Windows"`)
+		req.Header.Set("sec-ch-ua-full-version-list", `"Google Chrome";v="156.0.8078.80"`)
+		req.Header.Set("sec-ch-ua-platform-version", `"19.0.0"`)
+		req.Header.Set("sec-ch-prefers-color-scheme", "dark")
+		return req
+	}
+
+	for preset, want := range map[string]map[string]string{
+		"chrome": {
+			"sec-ch-ua":          `"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"`,
+			"sec-ch-ua-mobile":   "?0",
+			"sec-ch-ua-platform": `"macOS"`,
+		},
+		"edge": {
+			"sec-ch-ua":          `"Microsoft Edge";v="131", "Chromium";v="131", "Not_A Brand";v="24"`,
+			"sec-ch-ua-mobile":   "?0",
+			"sec-ch-ua-platform": `"Windows"`,
+		},
+	} {
+		req := realChrome()
+		r.Apply(req, preset)
+		for name, v := range want {
+			if got := req.Header.Get(name); got != v {
+				t.Errorf("%s: %s = %q, want %q", preset, name, got, v)
+			}
+		}
+		for _, name := range []string{"sec-ch-ua-full-version-list", "sec-ch-ua-platform-version"} {
+			if got := req.Header.Get(name); got != "" {
+				t.Errorf("%s: high-entropy %s should be dropped, got %q", preset, name, got)
+			}
+		}
+		if got := req.Header.Get("sec-ch-prefers-color-scheme"); got != "dark" {
+			t.Errorf("%s: non-UA hint should pass through, got %q", preset, got)
+		}
+	}
+
+	for _, preset := range []string{"firefox", "safari", "ios"} {
+		req := realChrome()
+		r.Apply(req, preset)
+		for name := range req.Header {
+			if strings.HasPrefix(strings.ToLower(name), "sec-ch-") {
+				t.Errorf("%s: %s should be dropped", preset, name)
+			}
+		}
+	}
+
+	// Presets without a fixed browser leave the client's hints alone.
+	for _, preset := range []string{"random", "golang", "custom"} {
+		req := realChrome()
+		r.Apply(req, preset)
+		if got := req.Header.Get("sec-ch-ua-platform"); got != `"Windows"` {
+			t.Errorf("%s: hints should pass through, got %q", preset, got)
+		}
+	}
+
+	// No hints in, no hints out (curl).
+	req, _ := http.NewRequest("GET", "https://example.com", nil)
+	r.Apply(req, "chrome")
+	if got := req.Header.Get("sec-ch-ua"); got != "" {
+		t.Errorf("hints must not be added, got sec-ch-ua %q", got)
+	}
+}
+
+// Only "auto" ties the hints to a browser; an explicit UA leaves them alone.
+func TestApplyExplicitUserAgentKeepsClientHints(t *testing.T) {
+	r := New(config.HTTPConfig{UserAgent: "my-agent"}, nil)
+	req, _ := http.NewRequest("GET", "https://example.com", nil)
+	req.Header.Set("sec-ch-ua", "x")
+	r.Apply(req, "firefox")
+	if got := req.Header.Get("sec-ch-ua"); got != "x" {
+		t.Errorf("got %q, want pass-through", got)
 	}
 }
 

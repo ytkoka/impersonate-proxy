@@ -400,6 +400,8 @@ HTTP/2フィンガープリントはTLSプリセットで決まります。tls.p
 
 `"random"` は別のモードで、TLSプリセットに関係なく、リクエストごとに内蔵リストからランダムなUAを選びます。
 
+**Client Hints。** autoモードでは、`sec-ch-ua*` リクエストヘッダーもそのUser-Agentに合わせます。プロキシの背後にある実ブラウザが、偽装したブランド・バージョンと並べて自分の本当の値を送ってしまうのを防ぐためです。`chrome` と `edge` では、クライアントが `sec-ch-ua`、`sec-ch-ua-mobile`、`sec-ch-ua-platform` のいずれかを送っていれば、3つともプリセットのブラウザの値(macOS の Chrome 131、Windows の Edge 131)にし、高エントロピーのヒント(`sec-ch-ua-full-version-list`、`-platform-version`、`-arch`、`-model` など)は実ブラウザと実マシンを表すため削除します。`firefox`、`safari`、`ios` では `sec-ch-*` ヘッダーをすべて削除します(これらのブラウザはClient Hintsを送りません)。ヒントを追加することはないので、何も送らないクライアント(curl)はそのままです。Chromium系プリセットでは `sec-ch-prefers-color-scheme` など他の `sec-ch-*` はそのまま通します。JavaScriptの `navigator.userAgentData` は `navigator.userAgent` と同様に変わりません。
+
 > **注意:** `edge` プリセットは `chrome` と同じTLS ClientHello、`ios` は `safari` と同じClientHelloを送信します(uTLSの古いEdge 85 / iOS 14のClientHelloは、Edg/131やiOS 17のUser-Agentと矛盾していたため)。そのため、JA3/JA4の値はそれぞれChrome・Safariと一致します。
 
 ### カスタムTLSフィンガープリント(`preset: "custom"`)

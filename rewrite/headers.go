@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/http"
+	"strings"
 
 	"impersonate-proxy/config"
+	"impersonate-proxy/hdrprofile"
 	"impersonate-proxy/upstream"
 )
 
@@ -77,6 +79,7 @@ func (r *Rewriter) Apply(req *http.Request, tlsPreset string) {
 	case "auto":
 		if ua, ok := presetUserAgents[tlsPreset]; ok {
 			req.Header.Set("User-Agent", ua)
+			alignClientHints(req.Header, tlsPreset)
 		}
 	case "":
 		// pass through
@@ -100,6 +103,47 @@ func (r *Rewriter) Apply(req *http.Request, tlsPreset string) {
 	default:
 		req.Header.Set("X-Forwarded-For", r.cfg.ClientIP)
 		req.Header.Set("True-Client-IP", r.cfg.ClientIP)
+	}
+}
+
+// alignClientHints makes the client's User-Agent Client Hints agree with the
+// User-Agent "auto" just set, so a real browser behind the proxy doesn't leak
+// its own brand and version next to the impersonated one:
+//
+//   - Chromium presets (chrome, edge): if the client sent any low-entropy hint
+//     (sec-ch-ua, -mobile, -platform), all three are set to the preset's values.
+//     High-entropy hints (sec-ch-ua-full-version-list, -platform-version, -arch,
+//     -model, ...) describe the client's real browser and machine and there are
+//     no captured values to replace them with, so they are dropped.
+//   - Firefox and Safari send no Client Hints at all: every sec-ch-* header is
+//     dropped.
+//
+// Hints are never added: a client that sends none (curl) still sends none.
+func alignClientHints(h http.Header, preset string) {
+	hints := hdrprofile.ClientHints(preset)
+	sentLowEntropy := false
+	for name := range h {
+		lower := strings.ToLower(name)
+		if !strings.HasPrefix(lower, "sec-ch-") {
+			continue
+		}
+		if hints == nil {
+			delete(h, name)
+			continue
+		}
+		if !strings.HasPrefix(lower, "sec-ch-ua") {
+			continue // sec-ch-prefers-color-scheme, sec-ch-viewport-width, ...
+		}
+		switch lower {
+		case "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform":
+			sentLowEntropy = true
+		}
+		delete(h, name)
+	}
+	if sentLowEntropy {
+		for _, hint := range hints {
+			h.Set(hint.Name, hint.Value)
+		}
 	}
 }
 
