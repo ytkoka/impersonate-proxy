@@ -9,6 +9,7 @@ import (
 	"impersonate-proxy/fp"
 	"impersonate-proxy/h2fp"
 	"impersonate-proxy/hdrprofile"
+	"impersonate-proxy/rewrite"
 )
 
 // Every layer of a browser preset must describe the browser and version that
@@ -28,8 +29,13 @@ func TestBrowserProfilesAgreeAcrossLayers(t *testing.T) {
 			if !ok {
 				t.Fatalf("no User-Agent rule for browser %q", p.Browser)
 			}
-			if !strings.Contains(p.UserAgent, want(p)) {
-				t.Errorf("User-Agent %q does not carry %q", p.UserAgent, want(p))
+			for _, ua := range p.UserAgents() {
+				if !strings.Contains(ua, want(p)) {
+					t.Errorf("User-Agent %q does not carry %q", ua, want(p))
+				}
+				if msg := rewrite.UserAgentMismatch(ua, preset); msg != "" {
+					t.Errorf("User-Agent %q: %s", ua, msg)
+				}
 			}
 			if _, err := fp.NewDialer(preset); err != nil {
 				t.Errorf("no TLS preset: %v", err)

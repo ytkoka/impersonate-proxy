@@ -221,7 +221,7 @@ tls:
 http:
   # User-Agentを上書き(空にするとクライアントのUAをそのまま通す)
   # "auto": tls.presetに対応するUAを使用(random/golang/customでは素通し)
-  # "random": 内蔵リストからランダムに選択
+  # "random": TLSプリセットのブラウザ・バージョンのUAからランダムに選択(プラットフォームだけを変える)
   user_agent: "auto"
 
   # 送信元IPを偽装: X-Forwarded-For と True-Client-IP の両方をこの値に設定し、
@@ -407,9 +407,9 @@ HTTP/2フィンガープリントは、tls.peet.ws が `akamai_fingerprint` と�
 | `ios` | iPhone / iOS 26.0 Safari |
 | `random`, `golang`, `custom` | 変更しない — クライアントのUAをそのまま通す |
 
-`"random"` は別のモードで、TLSプリセットに関係なく、リクエストごとに内蔵リストからランダムなUAを選びます。
+`"random"` は、リクエストごとにプリセットのブラウザの同じバージョンからUAを選び、プラットフォームだけを変えます。`chrome` は macOS・Windows・Linux・Android の Chrome 158、`edge` は Windows・macOS の Edge 158、`firefox` は macOS・Windows・Linux の Firefox 155 で、`safari` と `ios` は1つずつです。そのためTLSやHTTP/2のフィンガープリントと矛盾しません。`random`・`golang`・`custom` プリセットでは、すべてのブラウザのUAから選びます。User-Agentを固定文字列で指定した場合はそのまま送りますが、TLSプリセットが模倣するのと別のブラウザやバージョンを名乗っているときは、プロキシが警告をログに出します。
 
-**Client Hints。** autoモードでは、`sec-ch-ua*` リクエストヘッダーもそのUser-Agentに合わせます。プロキシの背後にある実ブラウザが、偽装したブランド・バージョンと並べて自分の本当の値を送ってしまうのを防ぐためです。`chrome` と `edge` では、クライアントが `sec-ch-ua`、`sec-ch-ua-mobile`、`sec-ch-ua-platform` のいずれかを送っていれば、3つともプリセットのブラウザの値(macOS の Chrome 158、Windows の Edge 158)にし、高エントロピーのヒント(`sec-ch-ua-full-version-list`、`-platform-version`、`-arch`、`-model` など)は実ブラウザと実マシンを表すため削除します。`firefox`、`safari`、`ios` では `sec-ch-*` ヘッダーをすべて削除します(これらのブラウザはClient Hintsを送りません)。ヒントを追加することはないので、何も送らないクライアント(curl)はそのままです。Chromium系プリセットでは `sec-ch-prefers-color-scheme` など他の `sec-ch-*` はそのまま通します。JavaScriptの `navigator.userAgentData` は `navigator.userAgent` と同様に変わりません。
+**Client Hints。** プロキシがUser-Agentを設定するとき(`auto`、`random`、固定文字列のいずれでも)、`sec-ch-ua*` リクエストヘッダーもそのUser-Agentに合わせます。プロキシの背後にある実ブラウザが、別のブランド・バージョンと並べて自分の本当の値を送ってしまうのを防ぐためです。ChromeまたはEdgeのUser-Agentでは、クライアントが `sec-ch-ua`、`sec-ch-ua-mobile`、`sec-ch-ua-platform` のいずれかを送っていれば、3つともそのブラウザ・バージョン・プラットフォームが送る値にします(ブランドリストはChromiumと同じくメジャーバージョンから導き、mobileとplatformはUser-Agentから決めます)。高エントロピーのヒント(`sec-ch-ua-full-version-list`、`-platform-version`、`-arch`、`-model` など)は実ブラウザと実マシンを表すため削除します。そのほかのChromium系ブラウザ(Operaなど)では `sec-ch-ua*` を削除します。Firefox、Safari、それ以外では `sec-ch-*` ヘッダーをすべて削除します(これらはClient Hintsを送りません)。ヒントを追加することはないので、何も送らないクライアント(curl)はそのままです。User-Agentを素通しする場合は、クライアント自身のヒントもそのまま通します。Chromium系のUser-Agentでは `sec-ch-prefers-color-scheme` など他の `sec-ch-*` はそのまま通します。JavaScriptの `navigator.userAgentData` は `navigator.userAgent` と同様に変わりません。
 
 > **注意:** `edge` プリセットはChromeと同じClientHelloを送ります(EdgeはChromium系のため)。JA3/JA4の値はChromeと同じです。
 
@@ -592,7 +592,7 @@ curl --proxy http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all
 | TLS Preset | uTLSのフィンガープリントプリセットを切り替え(chrome / firefox / safari / edge / ios / random / golang / **custom**) |
 | Cipher Suites / Curves / TLS Versions / Extensions | **Custom (JA3/JA4)** 選択時に表示 — `config.yaml` の `custom_hello` と同じフィールドで、YAMLを編集したりプロキシを再起動したりせずに任意のJA3/JA4フィンガープリントを指定できる |
 | Client IP | 全リクエストに `X-Forwarded-For` と `True-Client-IP` を設定 |
-| User-Agent | HTTPの `User-Agent` ヘッダーを上書き。**Auto** は選択中のTLSプリセットに追従(「User-Agent自動モード」参照)、**Random** はリクエストごとにランダム選択。AutoとRandomは同時に選べません |
+| User-Agent | HTTPの `User-Agent` ヘッダーを上書き。**Auto** は選択中のTLSプリセットに追従(「User-Agent自動モード」参照)、**Random** はリクエストごとにプリセットのブラウザのUAからランダム選択。AutoとRandomは同時に選べません |
 | Upstream proxy | アップストリームのSOCKS5/HTTP-CONNECTプロキシ経由のルーティングを有効化し、使用するプロキシ(または `rotate`/`random`)を選択する — [アップストリームプロキシ](#アップストリームプロキシ)を参照 |
 | Applyボタン | 新しい設定を管理APIにPOSTする。即座に反映される |
 | APIフィールド | 管理APIのアドレス(デフォルト `http://127.0.0.1:8081`) |

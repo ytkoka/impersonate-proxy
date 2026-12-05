@@ -36,9 +36,13 @@ type Profile struct {
 	Version   string `json:"version"`  // the version imitated, e.g. "158.0.8127.108"
 	Platform  string `json:"platform"` // e.g. "macOS"
 	UserAgent string `json:"user_agent"`
-	TLS       Source `json:"tls"`
-	HTTP2     Source `json:"http2"`
-	Headers   Source `json:"headers"` // request headers and Client Hints
+	// OtherUserAgents are the same browser and version on other platforms.
+	// user_agent "random" picks from UserAgent and these, so it varies the
+	// platform only and never contradicts the TLS and HTTP/2 layers.
+	OtherUserAgents []string `json:"other_user_agents,omitempty"`
+	TLS             Source   `json:"tls"`
+	HTTP2           Source   `json:"http2"`
+	Headers         Source   `json:"headers"` // request headers and Client Hints
 }
 
 // Major returns the major version, e.g. "158".
@@ -62,27 +66,39 @@ var profiles = map[string]Profile{
 		Version:   "158.0.8127.108",
 		Platform:  "macOS",
 		UserAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
-		TLS:       Source{"measured", chromeMeasured},
-		HTTP2:     Source{"measured", chromeMeasured},
-		Headers:   Source{"measured", chromeMeasured},
+		OtherUserAgents: []string{
+			"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+			"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+			"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
+		},
+		TLS:     Source{"measured", chromeMeasured},
+		HTTP2:   Source{"measured", chromeMeasured},
+		Headers: Source{"measured", chromeMeasured},
 	},
 	"edge": {
 		Browser:   "Edge",
 		Version:   "158",
 		Platform:  "Windows",
 		UserAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
-		TLS:       Source{"derived", "Chrome 158: Edge is Chromium and sends Chrome's ClientHello"},
-		HTTP2:     Source{"derived", "Chrome 158: same network stack"},
-		Headers:   Source{"derived", "Chrome 158 with Edge's brand in sec-ch-ua and the Windows platform"},
+		OtherUserAgents: []string{
+			"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+		},
+		TLS:     Source{"derived", "Chrome 158: Edge is Chromium and sends Chrome's ClientHello"},
+		HTTP2:   Source{"derived", "Chrome 158: same network stack"},
+		Headers: Source{"derived", "Chrome 158 with Edge's brand in sec-ch-ua and the Windows platform"},
 	},
 	"firefox": {
 		Browser:   "Firefox",
 		Version:   "155.0",
 		Platform:  "macOS",
 		UserAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:155.0) Gecko/20100101 Firefox/155.0",
-		TLS:       Source{"published", firefoxTLS},
-		HTTP2:     Source{"published", firefoxH2},
-		Headers:   Source{"published", firefoxHeaders},
+		OtherUserAgents: []string{
+			"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0",
+			"Mozilla/5.0 (X11; Linux x86_64; rv:155.0) Gecko/20100101 Firefox/155.0",
+		},
+		TLS:     Source{"published", firefoxTLS},
+		HTTP2:   Source{"published", firefoxH2},
+		Headers: Source{"published", firefoxHeaders},
 	},
 	"safari": {
 		Browser:   "Safari",
@@ -102,6 +118,11 @@ var profiles = map[string]Profile{
 		HTTP2:     Source{"published", iosCapture},
 		Headers:   Source{"published", iosCapture},
 	},
+}
+
+// UserAgents returns UserAgent followed by OtherUserAgents.
+func (p Profile) UserAgents() []string {
+	return append([]string{p.UserAgent}, p.OtherUserAgents...)
 }
 
 // Get returns the profile of preset. ok is false for presets that imitate no

@@ -221,7 +221,7 @@ tls:
 http:
   # Override User-Agent (leave empty to pass through the client's UA)
   # "auto": use the UA matching tls.preset (passed through for random/golang/custom)
-  # "random": pick a random UA from a built-in list
+  # "random": a random UA of the TLS preset's browser and version, varying the platform
   user_agent: "auto"
 
   # Spoof source IP: sets both X-Forwarded-For and True-Client-IP to this value,
@@ -407,9 +407,9 @@ With `user_agent: "auto"` the proxy sets the User-Agent that matches the current
 | `ios` | iPhone / iOS 26.0 Safari |
 | `random`, `golang`, `custom` | not modified — the client's own UA is passed through |
 
-`"random"` is a separate mode that picks a random UA from a built-in list on every request, regardless of the TLS preset.
+`"random"` picks a User-Agent on every request from the preset's browser at the same version, varying only the platform: `chrome` rotates Chrome 158 on macOS, Windows, Linux and Android, `edge` Edge 158 on Windows and macOS, `firefox` Firefox 155 on macOS, Windows and Linux; `safari` and `ios` have one each. So it never contradicts the TLS and HTTP/2 fingerprint. With the `random`, `golang` and `custom` presets it picks from every browser's. A fixed User-Agent string is sent as given, but the proxy logs a warning when it names another browser or version than the TLS preset imitates.
 
-**Client Hints.** In auto mode the proxy also makes the `sec-ch-ua*` request headers agree with that User-Agent, so a real browser behind the proxy doesn't send its own brand and version next to the impersonated one. For `chrome` and `edge`, if the client sent `sec-ch-ua`, `sec-ch-ua-mobile` or `sec-ch-ua-platform`, all three are set to the preset browser's values (Chrome 158 on macOS, Edge 158 on Windows), and the high-entropy hints (`sec-ch-ua-full-version-list`, `-platform-version`, `-arch`, `-model`, …) are dropped, because they describe the client's real browser and machine. For `firefox`, `safari` and `ios` every `sec-ch-*` header is dropped: those browsers send no Client Hints. Hints are never added, so a client that sends none (curl) still sends none. Other `sec-ch-*` hints such as `sec-ch-prefers-color-scheme` pass through for Chromium presets. JavaScript's `navigator.userAgentData` is unaffected, like `navigator.userAgent`.
+**Client Hints.** Whenever the proxy sets the User-Agent (`auto`, `random` or a fixed string), it also makes the `sec-ch-ua*` request headers describe that User-Agent, so a real browser behind the proxy doesn't send its own brand and version next to another one. For a Chrome or Edge User-Agent, if the client sent `sec-ch-ua`, `sec-ch-ua-mobile` or `sec-ch-ua-platform`, all three are set to what that browser, version and platform send (the brand list is derived from the major version as Chromium does; mobile and platform from the User-Agent), and the high-entropy hints (`sec-ch-ua-full-version-list`, `-platform-version`, `-arch`, `-model`, …) are dropped, because they describe the client's real browser and machine. Other Chromium browsers (Opera, …) get their `sec-ch-ua*` hints dropped. For Firefox, Safari and anything else every `sec-ch-*` header is dropped: those send no Client Hints. Hints are never added, so a client that sends none (curl) still sends none, and a passed-through User-Agent keeps the client's own hints. Other `sec-ch-*` hints such as `sec-ch-prefers-color-scheme` pass through for Chromium User-Agents. JavaScript's `navigator.userAgentData` is unaffected, like `navigator.userAgent`.
 
 > **Note:** The `edge` preset sends Chrome's ClientHello (Edge is Chromium), so its JA3/JA4 values match Chrome's.
 
@@ -594,7 +594,7 @@ The `chrome-extension/` directory contains a Manifest V3 extension that controls
 | TLS Preset | Switches the uTLS fingerprint preset (chrome / firefox / safari / edge / ios / random / golang / **custom**) |
 | Cipher Suites / Curves / TLS Versions / Extensions | Shown when **Custom (JA3/JA4)** is selected — the same fields as `custom_hello` in `config.yaml`, letting you dial in an arbitrary JA3/JA4 fingerprint without editing YAML or restarting the proxy |
 | Client IP | Sets `X-Forwarded-For` and `True-Client-IP` on every request |
-| User-Agent | Overrides the HTTP `User-Agent` header. **Auto** follows the selected TLS preset (see [User-Agent auto mode](#user-agent-auto-mode-user_agent-auto)); **Random** picks a random UA per request. Auto and Random are mutually exclusive |
+| User-Agent | Overrides the HTTP `User-Agent` header. **Auto** follows the selected TLS preset (see [User-Agent auto mode](#user-agent-auto-mode-user_agent-auto)); **Random** picks a random UA of the preset's browser per request. Auto and Random are mutually exclusive |
 | Upstream proxy | Enables routing through an upstream SOCKS5/HTTP-CONNECT proxy and selects which one (or `rotate`/`random`) — see [Upstream proxy](#upstream-proxy) |
 | Apply button | POSTs the new settings to the management API; takes effect immediately |
 | API field | Address of the management API (default `http://127.0.0.1:8081`) |

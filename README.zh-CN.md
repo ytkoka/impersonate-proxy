@@ -221,7 +221,7 @@ tls:
 http:
   # 覆盖 User-Agent(留空则原样转发客户端的 UA)
   # "auto":使用与 tls.preset 对应的 UA(random/golang/custom 时原样转发)
-  # "random":从内置列表中随机选择
+  # "random":从 TLS 预设的浏览器和版本的 UA 中随机选择(只改变平台)
   user_agent: "auto"
 
   # 伪装源 IP:将 X-Forwarded-For 和 True-Client-IP 都设置为该值,
@@ -404,9 +404,9 @@ HTTP/2 指纹是 tls.peet.ws 以 `akamai_fingerprint` 返回的 `SETTINGS | WIND
 | `ios` | iPhone / iOS 26.0 Safari |
 | `random`、`golang`、`custom` | 不修改 — 原样转发客户端的 UA |
 
-`"random"` 是另一种独立的模式,无论 TLS 预设是什么,每个请求都会从内置列表中随机选择一个 UA。
+`"random"` 在每个请求中从预设浏览器的同一版本里选择 User-Agent,只改变平台:`chrome` 轮换 macOS、Windows、Linux、Android 上的 Chrome 158,`edge` 轮换 Windows、macOS 上的 Edge 158,`firefox` 轮换 macOS、Windows、Linux 上的 Firefox 155;`safari` 和 `ios` 各只有一个。因此它不会与 TLS 和 HTTP/2 指纹相矛盾。使用 `random`、`golang`、`custom` 预设时,从所有浏览器的 UA 中选择。以固定字符串指定的 User-Agent 会原样发送,但当它声明的浏览器或版本与 TLS 预设模仿的不同时,代理会在日志中输出警告。
 
-**Client Hints。** 在 auto 模式下,代理还会让 `sec-ch-ua*` 请求头与该 User-Agent 保持一致,避免代理背后的真实浏览器在伪装的品牌和版本旁边发出自己的真实值。对于 `chrome` 和 `edge`,只要客户端发送了 `sec-ch-ua`、`sec-ch-ua-mobile` 或 `sec-ch-ua-platform` 之一,三者都会被设为预设浏览器的值(macOS 上的 Chrome 158、Windows 上的 Edge 158),高熵提示(`sec-ch-ua-full-version-list`、`-platform-version`、`-arch`、`-model` 等)因描述的是真实浏览器和机器而被删除。对于 `firefox`、`safari` 和 `ios`,所有 `sec-ch-*` 请求头都会被删除(这些浏览器不发送 Client Hints)。代理从不添加提示,因此不发送提示的客户端(curl)仍然不会发送。对于 Chromium 系预设,`sec-ch-prefers-color-scheme` 等其他 `sec-ch-*` 原样通过。与 `navigator.userAgent` 一样,JavaScript 的 `navigator.userAgentData` 不受影响。
+**Client Hints。** 只要代理设置了 User-Agent(`auto`、`random` 或固定字符串),就会让 `sec-ch-ua*` 请求头与该 User-Agent 保持一致,避免代理背后的真实浏览器在另一个品牌和版本旁边发出自己的真实值。对于 Chrome 或 Edge 的 User-Agent,只要客户端发送了 `sec-ch-ua`、`sec-ch-ua-mobile` 或 `sec-ch-ua-platform` 之一,三者都会被设为该浏览器、版本和平台发送的值(品牌列表像 Chromium 一样由主版本号推导,mobile 和 platform 取自 User-Agent),高熵提示(`sec-ch-ua-full-version-list`、`-platform-version`、`-arch`、`-model` 等)因描述的是真实浏览器和机器而被删除。其他 Chromium 系浏览器(Opera 等)的 `sec-ch-ua*` 会被删除。对于 Firefox、Safari 及其他,所有 `sec-ch-*` 请求头都会被删除(它们不发送 Client Hints)。代理从不添加提示,因此不发送提示的客户端(curl)仍然不会发送;User-Agent 原样透传时,客户端自己的提示也原样透传。对于 Chromium 系 User-Agent,`sec-ch-prefers-color-scheme` 等其他 `sec-ch-*` 原样通过。与 `navigator.userAgent` 一样,JavaScript 的 `navigator.userAgentData` 不受影响。
 
 > **注意:** `edge` 预设发送与 Chrome 相同的 ClientHello(Edge 基于 Chromium),因此其 JA3/JA4 值与 Chrome 一致。
 
@@ -589,7 +589,7 @@ curl --proxy http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all
 | TLS Preset | 切换 uTLS 指纹预设(chrome / firefox / safari / edge / ios / random / golang / **custom**) |
 | Cipher Suites / Curves / TLS Versions / Extensions | 选择 **Custom (JA3/JA4)** 时显示 — 字段与 `config.yaml` 中的 `custom_hello` 相同,无需编辑 YAML 或重启代理即可设置任意 JA3/JA4 指纹 |
 | Client IP | 为每个请求设置 `X-Forwarded-For` 和 `True-Client-IP` |
-| User-Agent | 覆盖 HTTP 的 `User-Agent` 请求头。**Auto** 跟随所选的 TLS 预设(见「User-Agent 自动模式」),**Random** 每个请求随机选择;Auto 与 Random 互斥 |
+| User-Agent | 覆盖 HTTP 的 `User-Agent` 请求头。**Auto** 跟随所选的 TLS 预设(见「User-Agent 自动模式」),**Random** 每个请求从预设浏览器的 UA 中随机选择;Auto 与 Random 互斥 |
 | Upstream proxy | 启用通过上游 SOCKS5/HTTP-CONNECT 代理路由,并选择使用哪一个(或 `rotate`/`random`)——参见[上游代理](#上游代理) |
 | Apply 按钮 | 将新设置 POST 到管理 API;立即生效 |
 | API 字段 | 管理 API 的地址(默认 `http://127.0.0.1:8081`) |

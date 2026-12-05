@@ -42,6 +42,7 @@ func New(cfg *config.Config, ca *mitm.CA, dialer *fp.Dialer, upstreamMgr *upstre
 		return nil, fmt.Errorf("filter config: %w", err)
 	}
 	cfg.Filter.Mode = f.Mode()
+	warnUserAgent(cfg.HTTP.UserAgent, cfg.TLS.Preset)
 	return &Server{
 		cfg:         cfg,
 		ca:          ca,
@@ -195,12 +196,22 @@ func (s *Server) UpdateConfig(patch config.ConfigPatch) error {
 		s.filter = newFilter
 	}
 	s.rewriter = rewrite.New(s.cfg.HTTP, s.upstreamMgr)
+	if patch.UserAgent != nil || patch.TLSPreset != nil {
+		warnUserAgent(s.cfg.HTTP.UserAgent, s.cfg.TLS.Preset)
+	}
 
 	if patch.UpstreamEnabled != nil {
 		s.upstreamMgr.SetEnabled(*patch.UpstreamEnabled)
 	}
 
 	return nil
+}
+
+// warnUserAgent logs when a fixed user_agent contradicts the TLS preset.
+func warnUserAgent(userAgent, preset string) {
+	if msg := rewrite.UserAgentMismatch(userAgent, preset); msg != "" {
+		log.Printf("WARNING: %s", msg)
+	}
 }
 
 func (s *Server) ListenAndServe() error {

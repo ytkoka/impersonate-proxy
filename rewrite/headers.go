@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/http"
+	"sort"
 	"strings"
 
 	"impersonate-proxy/browser"
@@ -12,32 +13,30 @@ import (
 	"impersonate-proxy/upstream"
 )
 
-// userAgents is the pool used when user_agent is set to "random".
-var userAgents = []string{
-	// Chrome — Windows
-	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
-	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
-	// Chrome — macOS
-	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
-	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
-	// Chrome — Linux
-	"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
-	// Chrome — Android
-	"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
-	// Firefox — Windows
-	"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0",
-	"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:154.0) Gecko/20100101 Firefox/154.0",
-	// Firefox — macOS
-	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:155.0) Gecko/20100101 Firefox/155.0",
-	// Firefox — Linux
-	"Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:155.0) Gecko/20100101 Firefox/155.0",
-	// Safari — macOS (the OS version in Safari's User-Agent is frozen at 10_15_7)
-	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15",
-	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
-	// Safari — iOS
-	"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
-	// Edge — Windows
-	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+// allUserAgents is the pool user_agent "random" uses for presets that imitate
+// no single browser (random, golang, custom): every browser profile's
+// User-Agents. Browser presets pick from their own profile's only.
+var allUserAgents = func() []string {
+	presets := browser.Presets()
+	sort.Strings(presets)
+	var out []string
+	for _, preset := range presets {
+		p, _ := browser.Get(preset)
+		out = append(out, p.UserAgents()...)
+	}
+	return out
+}()
+
+// randomUserAgent picks a User-Agent for user_agent "random": one of the TLS
+// preset's browser (same version, any platform it lists), so the User-Agent
+// never contradicts the TLS and HTTP/2 layers; any browser's for the presets
+// that imitate none.
+func randomUserAgent(tlsPreset string) string {
+	pool := allUserAgents
+	if p, ok := browser.Get(tlsPreset); ok {
+		pool = p.UserAgents()
+	}
+	return pool[rand.N(len(pool))]
 }
 
 type Rewriter struct {
@@ -63,20 +62,27 @@ func (r *Rewriter) Apply(req *http.Request, tlsPreset string) {
 	for k, v := range r.cfg.AddHeaders {
 		req.Header.Set(k, v)
 	}
+	// Whenever the proxy sets the User-Agent, the Client Hints are made to
+	// describe that User-Agent. A passed-through User-Agent keeps the
+	// client's own hints, which already match it.
+	ua := ""
 	switch r.cfg.UserAgent {
 	case "random":
-		req.Header.Set("User-Agent", userAgents[rand.N(len(userAgents))])
+		ua = randomUserAgent(tlsPreset)
 	case "auto":
 		// Presets without a browser profile (random, golang, custom) pass
 		// the client's User-Agent through.
 		if p, ok := browser.Get(tlsPreset); ok {
-			req.Header.Set("User-Agent", p.UserAgent)
-			alignClientHints(req.Header, tlsPreset)
+			ua = p.UserAgent
 		}
 	case "":
 		// pass through
 	default:
-		req.Header.Set("User-Agent", r.cfg.UserAgent)
+		ua = r.cfg.UserAgent
+	}
+	if ua != "" {
+		req.Header.Set("User-Agent", ua)
+		alignClientHints(req.Header, ua)
 	}
 
 	if r.upstreamMgr != nil && r.upstreamMgr.SuppressIPHeaders() {
@@ -98,28 +104,32 @@ func (r *Rewriter) Apply(req *http.Request, tlsPreset string) {
 	}
 }
 
-// alignClientHints makes the client's User-Agent Client Hints agree with the
-// User-Agent "auto" just set, so a real browser behind the proxy doesn't leak
-// its own brand and version next to the impersonated one:
+// alignClientHints makes the request's User-Agent Client Hints agree with
+// ua, the User-Agent the proxy just set, so a real browser behind the proxy
+// doesn't leak its own brand and version next to another one:
 //
-//   - Chromium presets (chrome, edge): if the client sent any low-entropy hint
-//     (sec-ch-ua, -mobile, -platform), all three are set to the preset's values.
-//     High-entropy hints (sec-ch-ua-full-version-list, -platform-version, -arch,
-//     -model, ...) describe the client's real browser and machine and there are
-//     no captured values to replace them with, so they are dropped.
-//   - Firefox and Safari send no Client Hints at all: every sec-ch-* header is
-//     dropped.
+//   - Chrome and Edge User-Agents: if the client sent any low-entropy hint
+//     (sec-ch-ua, -mobile, -platform), all three are set to what that
+//     browser, version and platform send (hdrprofile.ClientHintsForUA).
+//     High-entropy hints (sec-ch-ua-full-version-list, -platform-version,
+//     -arch, -model, ...) describe the client's real browser and machine and
+//     can't be derived from a User-Agent, so they are dropped.
+//   - Other Chromium browsers (Opera, ...): their brand list is not known, so
+//     every sec-ch-ua* hint is dropped.
+//   - Anything else (Firefox, Safari, curl, ...) sends no Client Hints at
+//     all: every sec-ch-* header is dropped.
 //
 // Hints are never added: a client that sends none (curl) still sends none.
-func alignClientHints(h http.Header, preset string) {
-	hints := hdrprofile.ClientHints(preset)
+func alignClientHints(h http.Header, ua string) {
+	hints, derived := hdrprofile.ClientHintsForUA(ua)
+	chromium := derived || hdrprofile.UAFamily(ua) == hdrprofile.FamilyChromium
 	sentLowEntropy := false
 	for name := range h {
 		lower := strings.ToLower(name)
 		if !strings.HasPrefix(lower, "sec-ch-") {
 			continue
 		}
-		if hints == nil {
+		if !chromium {
 			delete(h, name)
 			continue
 		}
@@ -137,6 +147,37 @@ func alignClientHints(h http.Header, preset string) {
 			h.Set(hint.Name, hint.Value)
 		}
 	}
+}
+
+// UserAgentMismatch says how a fixed user_agent contradicts the browser the
+// TLS preset imitates, or returns "" when it doesn't (or when the setting is
+// "", "auto" or "random", or the preset imitates no single browser).
+func UserAgentMismatch(userAgent, tlsPreset string) string {
+	switch userAgent {
+	case "", "auto", "random":
+		return ""
+	}
+	p, ok := browser.Get(tlsPreset)
+	if !ok {
+		return ""
+	}
+	want := hdrprofile.Family(strings.ToLower(p.Browser))
+	got := hdrprofile.UAFamily(userAgent)
+	if got != want {
+		name := string(got)
+		if name == "" {
+			name = "no known browser"
+		}
+		return fmt.Sprintf("user_agent names %s but TLS preset %q imitates %s %s; "+
+			"the User-Agent contradicts the TLS and HTTP/2 fingerprint (use user_agent \"auto\")",
+			name, tlsPreset, p.Browser, p.Version)
+	}
+	if v := hdrprofile.UAMajor(userAgent); v != "" && v != p.Major() {
+		return fmt.Sprintf("user_agent names %s %s but TLS preset %q imitates %s %s; "+
+			"the versions contradict each other (use user_agent \"auto\")",
+			p.Browser, v, tlsPreset, p.Browser, p.Version)
+	}
+	return ""
 }
 
 func (r *Rewriter) Order() []string {
