@@ -7,6 +7,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY *.go ./
+COPY browser/ ./browser/
 COPY config/ ./config/
 COPY filter/ ./filter/
 COPY fp/ ./fp/
