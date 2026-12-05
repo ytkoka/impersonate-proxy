@@ -222,7 +222,7 @@ http:
   # 覆盖 User-Agent(留空则原样转发客户端的 UA)
   # "auto":使用与 tls.preset 对应的 UA(random/golang/custom 时原样转发)
   # "random":从内置列表中随机选择
-  user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+  user_agent: "auto"
 
   # 伪装源 IP:将 X-Forwarded-For 和 True-Client-IP 都设置为该值,
   # 覆盖客户端可能已设置的值(留空则禁用)
@@ -369,7 +369,7 @@ HTTP/2 指纹由 TLS 预设决定。它就是 tls.peet.ws 返回的 `akamai_fing
 
 | 浏览器 | TLS 预设 | HTTP/2 指纹 | 来源 |
 |---------|-----------|--------------------|------|
-| Chrome 156 | `chrome` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | 实测 |
+| Chrome 158 | `chrome` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | 实测 |
 | Edge(Chromium) | `edge` | 与 Chrome 相同 | 同一网络栈 |
 | Firefox 133–148 | `firefox` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | 公开资料 |
 | Safari 17(macOS) | `safari` | `2:0;4:4194304;3:100\|10485760\|0\|m,s,p,a` | 公开资料 |
@@ -388,16 +388,18 @@ HTTP/2 指纹由 TLS 预设决定。它就是 tls.peet.ws 返回的 `akamai_fing
 
 | `tls.preset` | 发送的 User-Agent |
 |---|---|
-| `chrome` | Chrome 131(macOS) |
+| `chrome` | Chrome 158(macOS) |
 | `firefox` | Firefox 132(macOS) |
 | `safari` | Safari 17.2(macOS) |
-| `edge` | Edge 131(Windows) |
+| `edge` | Edge 158(Windows) |
 | `ios` | iPhone / iOS 17.1 Safari |
 | `random`、`golang`、`custom` | 不修改 — 原样转发客户端的 UA |
 
 `"random"` 是另一种独立的模式,无论 TLS 预设是什么,每个请求都会从内置列表中随机选择一个 UA。
 
-> **注意:** `edge` 预设发送与 `chrome` 相同的 TLS ClientHello,`ios` 与 `safari` 相同(uTLS 中较旧的 Edge 85 / iOS 14 ClientHello 与 Edg/131、iOS 17 的 User-Agent 相矛盾)。因此它们的 JA3/JA4 值分别与 Chrome、Safari 一致。
+**Client Hints。** 在 auto 模式下,代理还会让 `sec-ch-ua*` 请求头与该 User-Agent 保持一致,避免代理背后的真实浏览器在伪装的品牌和版本旁边发出自己的真实值。对于 `chrome` 和 `edge`,只要客户端发送了 `sec-ch-ua`、`sec-ch-ua-mobile` 或 `sec-ch-ua-platform` 之一,三者都会被设为预设浏览器的值(macOS 上的 Chrome 158、Windows 上的 Edge 158),高熵提示(`sec-ch-ua-full-version-list`、`-platform-version`、`-arch`、`-model` 等)因描述的是真实浏览器和机器而被删除。对于 `firefox`、`safari` 和 `ios`,所有 `sec-ch-*` 请求头都会被删除(这些浏览器不发送 Client Hints)。代理从不添加提示,因此不发送提示的客户端(curl)仍然不会发送。对于 Chromium 系预设,`sec-ch-prefers-color-scheme` 等其他 `sec-ch-*` 原样通过。与 `navigator.userAgent` 一样,JavaScript 的 `navigator.userAgentData` 不受影响。
+
+> **注意:** `edge` 预设发送与 `chrome` 相同的 TLS ClientHello,`ios` 与 `safari` 相同(uTLS 中较旧的 Edge 85 / iOS 14 ClientHello 与 Edge 158、iOS 17 的 User-Agent 相矛盾)。因此它们的 JA3/JA4 值分别与 Chrome、Safari 一致。 `chrome` 和 `edge` 的 ClientHello 是 Chrome 158 的(2026-12-05 实测,JA4 `t13d1517h2_8daaf6152771_cb7bf5808d99`):在 uTLS 的 Chrome 133 ClientHello 基础上,加入 Chrome 158 新增的 ML-DSA 签名算法和 `trust_anchors` 扩展(`fp/chrome.go`)。
 
 ### 自定义 TLS 指纹(`preset: "custom"`)
 

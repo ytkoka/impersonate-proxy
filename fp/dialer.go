@@ -13,17 +13,26 @@ import (
 )
 
 var presets = map[string]utls.ClientHelloID{
-	"chrome":  utls.HelloChrome_Auto,
+	// Chrome 158 is built per connection by chromeSpec (see specBuilders);
+	// uTLS's own Chrome hellos stop at 133.
+	"chrome":  utls.HelloCustom,
 	"firefox": utls.HelloFirefox_Auto,
 	"safari":  utls.HelloSafari_Auto,
 	// Edge is Chromium-based and sends the same TLS as Chrome; utls.HelloEdge_Auto
-	// is an old Edge 85 hello that contradicts the Edg/131 User-Agent.
-	"edge": utls.HelloChrome_Auto,
+	// is an old Edge 85 hello that contradicts the Edge 158 User-Agent.
+	"edge": utls.HelloCustom,
 	// iOS Safari sends essentially the same TLS as macOS Safari; utls.HelloIOS_Auto
 	// is an old iOS 14 hello that contradicts the iOS 17 User-Agent.
 	"ios":    utls.HelloSafari_Auto,
 	"random": utls.HelloRandomized,
 	"golang": utls.HelloGolang,
+}
+
+// specBuilders build a fresh ClientHelloSpec per connection for the presets
+// that uTLS has no ClientHelloID for.
+var specBuilders = map[string]func() (*utls.ClientHelloSpec, error){
+	"chrome": chromeSpec,
+	"edge":   chromeSpec,
 }
 
 func PresetNames() string {
@@ -44,6 +53,7 @@ type Conn struct {
 type Dialer struct {
 	helloID utls.ClientHelloID
 	spec    *utls.ClientHelloSpec // non-nil only for preset=="custom"
+	newSpec func() (*utls.ClientHelloSpec, error)
 	preset  string
 }
 
@@ -54,7 +64,7 @@ func NewDialer(preset string) (*Dialer, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown preset %q (available: %s)", preset, PresetNames())
 	}
-	return &Dialer{helloID: id, preset: preset}, nil
+	return &Dialer{helloID: id, newSpec: specBuilders[preset], preset: preset}, nil
 }
 
 // NewDialerFromConfig creates a Dialer from a TLSConfig, supporting both named
@@ -95,10 +105,17 @@ func (d *Dialer) dial(ctx context.Context, base upstream.BaseDialer, host, addr 
 		return nil, err
 	}
 	uconn := utls.UClient(rawConn, &utls.Config{ServerName: host}, d.helloID)
-	if d.spec != nil {
-		if err := uconn.ApplyPreset(d.spec); err != nil {
+	spec := d.spec
+	if d.newSpec != nil {
+		if spec, err = d.newSpec(); err != nil {
 			rawConn.Close()
-			return nil, fmt.Errorf("apply custom TLS spec for %s: %w", host, err)
+			return nil, fmt.Errorf("build %s TLS spec: %w", d.preset, err)
+		}
+	}
+	if spec != nil {
+		if err := uconn.ApplyPreset(spec); err != nil {
+			rawConn.Close()
+			return nil, fmt.Errorf("apply %s TLS spec for %s: %w", d.preset, host, err)
 		}
 	}
 	if h1Only {

@@ -222,7 +222,7 @@ http:
   # Override User-Agent (leave empty to pass through the client's UA)
   # "auto": use the UA matching tls.preset (passed through for random/golang/custom)
   # "random": pick a random UA from a built-in list
-  user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+  user_agent: "auto"
 
   # Spoof source IP: sets both X-Forwarded-For and True-Client-IP to this value,
   # replacing any values the client may have already set (leave empty to disable)
@@ -372,7 +372,7 @@ The HTTP/2 fingerprint is chosen by the TLS preset. It is the `akamai_fingerprin
 
 | Browser | TLS preset | HTTP/2 fingerprint | Source |
 |---------|-----------|--------------------|--------|
-| Chrome 156 | `chrome` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | measured |
+| Chrome 158 | `chrome` | `1:65536;2:0;4:6291456;6:262144\|15663105\|0\|m,a,s,p` | measured |
 | Edge (Chromium) | `edge` | same as Chrome | same network stack |
 | Firefox 133–148 | `firefox` | `1:65536;2:0;4:131072;5:16384\|12517377\|0\|m,p,a,s` | published |
 | Safari 17 (macOS) | `safari` | `2:0;4:4194304;3:100\|10485760\|0\|m,s,p,a` | published |
@@ -391,18 +391,18 @@ With `user_agent: "auto"` the proxy sets the User-Agent that matches the current
 
 | `tls.preset` | User-Agent sent |
 |---|---|
-| `chrome` | Chrome 131 (macOS) |
+| `chrome` | Chrome 158 (macOS) |
 | `firefox` | Firefox 132 (macOS) |
 | `safari` | Safari 17.2 (macOS) |
-| `edge` | Edge 131 (Windows) |
+| `edge` | Edge 158 (Windows) |
 | `ios` | iPhone / iOS 17.1 Safari |
 | `random`, `golang`, `custom` | not modified — the client's own UA is passed through |
 
 `"random"` is a separate mode that picks a random UA from a built-in list on every request, regardless of the TLS preset.
 
-**Client Hints.** In auto mode the proxy also makes the `sec-ch-ua*` request headers agree with that User-Agent, so a real browser behind the proxy doesn't send its own brand and version next to the impersonated one. For `chrome` and `edge`, if the client sent `sec-ch-ua`, `sec-ch-ua-mobile` or `sec-ch-ua-platform`, all three are set to the preset browser's values (Chrome 131 on macOS, Edge 131 on Windows), and the high-entropy hints (`sec-ch-ua-full-version-list`, `-platform-version`, `-arch`, `-model`, …) are dropped, because they describe the client's real browser and machine. For `firefox`, `safari` and `ios` every `sec-ch-*` header is dropped: those browsers send no Client Hints. Hints are never added, so a client that sends none (curl) still sends none. Other `sec-ch-*` hints such as `sec-ch-prefers-color-scheme` pass through for Chromium presets. JavaScript's `navigator.userAgentData` is unaffected, like `navigator.userAgent`.
+**Client Hints.** In auto mode the proxy also makes the `sec-ch-ua*` request headers agree with that User-Agent, so a real browser behind the proxy doesn't send its own brand and version next to the impersonated one. For `chrome` and `edge`, if the client sent `sec-ch-ua`, `sec-ch-ua-mobile` or `sec-ch-ua-platform`, all three are set to the preset browser's values (Chrome 158 on macOS, Edge 158 on Windows), and the high-entropy hints (`sec-ch-ua-full-version-list`, `-platform-version`, `-arch`, `-model`, …) are dropped, because they describe the client's real browser and machine. For `firefox`, `safari` and `ios` every `sec-ch-*` header is dropped: those browsers send no Client Hints. Hints are never added, so a client that sends none (curl) still sends none. Other `sec-ch-*` hints such as `sec-ch-prefers-color-scheme` pass through for Chromium presets. JavaScript's `navigator.userAgentData` is unaffected, like `navigator.userAgent`.
 
-> **Note:** The `edge` preset sends the same TLS ClientHello as `chrome`, and `ios` the same as `safari` (the older uTLS Edge 85 / iOS 14 hellos contradicted the Edg/131 and iOS 17 User-Agents). Their JA3/JA4 values therefore match Chrome and Safari respectively.
+> **Note:** The `edge` preset sends the same TLS ClientHello as `chrome`, and `ios` the same as `safari` (the older uTLS Edge 85 / iOS 14 hellos contradicted the Edge 158 and iOS 17 User-Agents). Their JA3/JA4 values therefore match Chrome and Safari respectively. The `chrome` and `edge` ClientHello is Chrome 158's (measured 2026-12-05, JA4 `t13d1517h2_8daaf6152771_cb7bf5808d99`): uTLS's Chrome 133 hello plus the ML-DSA signature algorithms and the `trust_anchors` extension Chrome 158 adds (`fp/chrome.go`).
 
 ### Custom TLS fingerprint (`preset: "custom"`)
 

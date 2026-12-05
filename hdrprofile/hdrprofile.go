@@ -11,17 +11,20 @@
 // The data is a top-level navigation GET, copied from captures of the real
 // browsers in github.com/lexiforest/curl-impersonate, tests/signatures/:
 //
-//	chrome / edge  chrome_131.0.6778.86.yaml (macOS)
+//	chrome / edge  measured here: Google Chrome 158.0.8127.108 (macOS),
+//	               headless, https://tls.peet.ws/api/all, 2026-12-05
+//	               (accept-language set to en-US, as the browser's locale
+//	               decides it)
 //	firefox        firefox_133.0.3_linux.yaml, firefox_135.0.1_linux.yaml,
 //	               firefox_144.0.0_linux.yaml (same headers in all three)
 //	safari         safari_17.0_macOS.yaml
 //	ios            safari_17.2_iOS.yaml
 //
 // Versions follow the User-Agents the proxy sends for `user_agent: "auto"`
-// (Chrome 131, Edge 131, Firefox 132, Safari 17.2, iOS 17.1); the captures are
-// the nearest published ones. Edge has no 131 capture: it is Chrome 131's header
-// set with Edge's brand in sec-ch-ua (Chromium derives the rest of that header
-// from the major version), which is derived, not captured.
+// (Chrome 158, Edge 158, Firefox 132, Safari 17.2, iOS 17.1); the captures are
+// the nearest published ones. Edge has no capture: it is Chrome 158's header
+// set with Edge's brand in sec-ch-ua (Chromium derives the GREASE brand and the
+// brand order from the major version alone), which is derived, not captured.
 package hdrprofile
 
 import "strings"
@@ -32,10 +35,10 @@ type Header struct {
 	Value string // empty: not a fixed default (user-agent is the proxy's job)
 }
 
-const chromeAccept = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+const chromeAccept = "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
 
 var chrome = []Header{
-	{"sec-ch-ua", `"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"`},
+	{"sec-ch-ua", `"Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"`},
 	{"sec-ch-ua-mobile", "?0"},
 	{"sec-ch-ua-platform", `"macOS"`},
 	{"upgrade-insecure-requests", "1"},
@@ -91,7 +94,7 @@ func edge() []Header {
 	for i := range out {
 		switch out[i].Name {
 		case "sec-ch-ua":
-			out[i].Value = `"Microsoft Edge";v="131", "Chromium";v="131", "Not_A Brand";v="24"`
+			out[i].Value = `"Chromium";v="158", "Not.A/Brand";v="24", "Microsoft Edge";v="158"`
 		case "sec-ch-ua-platform":
 			out[i].Value = `"Windows"`
 		}

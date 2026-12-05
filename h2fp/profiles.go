@@ -26,8 +26,9 @@ import (
 // and the TLS preset together.
 //
 // Sources:
-//   - [measured] Google Chrome 156.0.8078.80 (macOS), run headless with
-//     `--dump-dom https://tls.peet.ws/api/all` on 2026-11-08.
+//   - [measured] Google Chrome 158.0.8127.108 (macOS), run headless with
+//     `--dump-dom https://tls.peet.ws/api/all` on 2026-12-05 (and Chrome
+//     156.0.8078.80 on 2026-11-08, with the same values).
 //   - [tls-client] github.com/bogdanfinn/tls-client, profiles/
 //     internal_browser_profiles.go and contributed_browser_profiles.go (profiles
 //     built from captured browser traffic; Chrome_152 in it matches [measured]).
@@ -37,9 +38,10 @@ import (
 //   - [capture] the same project's tests/signatures/*.yaml: captures of real
 //     browsers (Chrome 131, Firefox 133/135/144, Safari 17.0 macOS, Safari 17.2
 //     iOS). They agree with every SETTINGS / WINDOW_UPDATE / pseudo-header value
-//     below, and are the source for the request-header order (package hdrprofile).
+//     below, and are the source for the request-header order of the presets other
+//     than Chrome (package hdrprofile).
 var profiles = map[string]config.HTTP2Config{
-	// Chrome / Chromium. [measured] Chrome 156: SETTINGS 1:65536;2:0;4:6291456;6:262144,
+	// Chrome / Chromium. [measured] Chrome 158 (and 156): SETTINGS 1:65536;2:0;4:6291456;6:262144,
 	// WINDOW_UPDATE 15663105, pseudo-headers m,a,s,p, and every HEADERS frame
 	// carries priority {depends_on 0, weight 256, exclusive}. [tls-client]
 	// Chrome_131 and Chrome_152 give the same SETTINGS/WINDOW_UPDATE/order.

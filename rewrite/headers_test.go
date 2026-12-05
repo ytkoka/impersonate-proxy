@@ -46,12 +46,12 @@ func TestApplyAutoAlignsClientHints(t *testing.T) {
 
 	for preset, want := range map[string]map[string]string{
 		"chrome": {
-			"sec-ch-ua":          `"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"`,
+			"sec-ch-ua":          `"Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"`,
 			"sec-ch-ua-mobile":   "?0",
 			"sec-ch-ua-platform": `"macOS"`,
 		},
 		"edge": {
-			"sec-ch-ua":          `"Microsoft Edge";v="131", "Chromium";v="131", "Not_A Brand";v="24"`,
+			"sec-ch-ua":          `"Chromium";v="158", "Not.A/Brand";v="24", "Microsoft Edge";v="158"`,
 			"sec-ch-ua-mobile":   "?0",
 			"sec-ch-ua-platform": `"Windows"`,
 		},
