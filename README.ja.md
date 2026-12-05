@@ -388,6 +388,8 @@ HTTP/2フィンガープリントは、tls.peet.ws が `akamai_fingerprint` と�
 - iOS 26.0 のキャプチャは、macOS Safari 26.6 と違って X25519MLKEM768 を提示しません。以降のiOSでは提示する可能性があります(iOSは実測していません)。
 - Firefoxは実測していません。155 のシグネチャは部分的なもので、最初のリクエストは完全な Firefox 144 のキャプチャと同じくストリーム15で送ります。
 
+**再測定。** `make measure`(macOS)は、インストール済みのChrome・Edge・Safariで tls.peet.ws を開き、同じリクエストヘッダーをチェックアウトからビルドしたプロキシ経由でも送って、両者を比べます。比べるのは、ブラウザのバージョン(`browser/browser.go` と)、JA4、peetprint、HTTP/2フィンガープリント、ヘッダーの順序と値です。違いがあれば終了コード1で終わるので、そのプリセットのレイヤーを更新する合図になります。`BROWSERS=chrome make measure` で対象を選べます。Safariはターミナルからの操作の許可が必要です(macOSが一度だけ確認します)。Firefoxはこの方法では測れません。
+
 **リクエストヘッダー。** HTTP/2では、リクエストが持つヘッダーも、プリセットのブラウザが送る順序で送ります。たとえばSafariは `sec-fetch-dest`、`user-agent`、`accept`、`sec-fetch-site`、`sec-fetch-mode`、`accept-language`、`priority`、`accept-encoding` の順、Chromeは `sec-ch-ua*` 系から、Firefoxは `user-agent` から始まります。行うのは並べ替えだけで、ヘッダーを追加することはありません。`Accept` を送らないクライアントは、そのままです(MCPの `fetch_url` はブラウザのページ読み込み用ヘッダーを送ります)。ブラウザの一覧にないヘッダーは、その後にアルファベット順で続きます。Firefoxは実物と同じく、最初のリクエストをストリーム15で送ります。順序は上の表と同じ実測・キャプチャに基づき(出典は `hdrprofile/hdrprofile.go` に記載)、EdgeはChromeと同じです。`http2.header_order` で上書きできます。`http.header_order` は引き続きHTTP/1.1専用です。
 
 `config.yaml` の `http2:` に書いた項目は、すべてのプリセットでプリセットの値を上書きします。古いバージョンからコピーした `config.yaml` に `settings`・`window_update`・`pseudo_header_order` が残っている場合、それらがChromeの値を固定してしまうので、プリセットに連動させたいときは削除してください。

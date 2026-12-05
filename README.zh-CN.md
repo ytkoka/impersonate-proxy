@@ -385,6 +385,8 @@ HTTP/2 指纹是 tls.peet.ws 以 `akamai_fingerprint` 返回的 `SETTINGS | WIND
 - iOS 26.0 的抓包与 macOS Safari 26.6 不同,不声明 X25519MLKEM768。之后的 iOS 版本可能会声明(iOS 未在本机实测)。
 - Firefox 未在本机实测。155 的签名并不完整,第一个请求与完整的 Firefox 144 抓包一样放在流 15 上。
 
+**重新测量。** `make measure`(macOS)会用已安装的 Chrome、Edge 和 Safari 打开 tls.peet.ws,再通过从当前代码构建的代理发送相同的请求头,然后比较两者:浏览器版本(与 `browser/browser.go` 比较)、JA4、peetprint、HTTP/2 指纹、请求头的顺序和值。只要有差异就以退出码 1 结束,这就是需要更新该预设各层的信号。可用 `BROWSERS=chrome make measure` 选择浏览器。Safari 需要允许终端控制它(macOS 只询问一次);Firefox 无法用这种方式测量。
+
 **请求头。** 在 HTTP/2 下,请求携带的请求头也会按预设对应浏览器的顺序发送。例如 Safari 依次是 `sec-fetch-dest`、`user-agent`、`accept`、`sec-fetch-site`、`sec-fetch-mode`、`accept-language`、`priority`、`accept-encoding`;Chrome 以 `sec-ch-ua*` 系列开头;Firefox 以 `user-agent` 开头。代理只重新排序,从不添加请求头,所以不发送 `Accept` 的客户端依然不会发送(MCP 的 `fetch_url` 会发送浏览器页面加载用的请求头)。不在浏览器列表中的请求头按字母顺序排在后面。Firefox 与真实浏览器一样,把第一个请求放在流 15 上。顺序与上表来自相同的实测和抓包(出处记录在 `hdrprofile/hdrprofile.go`);Edge 与 Chrome 相同。可用 `http2.header_order` 覆盖;`http.header_order` 仍然只作用于 HTTP/1.1。
 
 `config.yaml` 的 `http2:` 下设置的字段会对所有预设覆盖预设的值。如果你的 `config.yaml` 是从旧版本复制来的,仍然列出了 `settings`、`window_update` 和 `pseudo_header_order`,它们会固定为 Chrome 的值:想让它跟随预设,请删除这些字段。

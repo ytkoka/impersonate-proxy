@@ -1,6 +1,6 @@
 GO := $(shell which go 2>/dev/null || echo /usr/local/go/bin/go)
 
-.PHONY: build build-mcp test-mcp package-mcpb run clean trust-ca docker-build docker-run docker-stop
+.PHONY: build build-mcp test-mcp package-mcpb measure run clean trust-ca docker-build docker-run docker-stop
 
 build:
 	$(GO) build -o impersonate-proxy .
@@ -17,6 +17,13 @@ test-mcp:
 # Per-platform .mcpb bundles + SHA256SUMS.txt in impersonate-mcp/dist/ (needs jq, zip).
 package-mcpb:
 	impersonate-mcp/scripts/package-mcpb.sh
+
+# Re-measure the installed browsers (Chrome, Edge, Safari) at tls.peet.ws and
+# compare them with what the proxy sends for the same preset. macOS only.
+# Pass BROWSERS=chrome,safari to pick. See scripts/measure-browsers.py.
+BROWSERS ?= chrome,edge,safari
+measure:
+	python3 -I scripts/measure-browsers.py --browsers $(BROWSERS)
 
 run: build
 	@lsof -ti:8080 | xargs kill -9 2>/dev/null || true

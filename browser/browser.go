@@ -13,6 +13,9 @@
 // and each of them must describe the version given here. The test in
 // package proxy checks that they agree. When a browser is updated, update all
 // of them together and record the new source and date below.
+//
+// `make measure` (scripts/measure-browsers.py) compares the installed Chrome,
+// Edge and Safari with what the proxy sends and reports any difference.
 package browser
 
 import "strings"
