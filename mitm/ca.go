@@ -21,6 +21,13 @@ import (
 // Least-recently-used entries are evicted when this limit is reached.
 const certCacheSize = 256
 
+// leafValidity is how long a generated leaf certificate is valid.
+const leafValidity = 24 * time.Hour
+
+// leafRenewBefore is how long before expiry a cached leaf is replaced, so a
+// connection never receives a certificate that expires mid-session.
+const leafRenewBefore = time.Hour
+
 // certCache is a fixed-capacity LRU cache for leaf TLS certificates.
 // It uses a doubly-linked list to track access order and a map for O(1) lookup.
 type certCache struct {
@@ -73,6 +80,15 @@ type CA struct {
 	key   *ecdsa.PrivateKey
 	mu    sync.Mutex
 	cache *certCache
+	// now returns the current time; nil means time.Now. Tests override it.
+	now func() time.Time
+}
+
+func (ca *CA) clock() time.Time {
+	if ca.now != nil {
+		return ca.now()
+	}
+	return time.Now()
 }
 
 func LoadOrCreateCA(certPath, keyPath string) (*CA, error) {
@@ -145,7 +161,8 @@ func (ca *CA) CertForHost(host string) (*tls.Certificate, error) {
 	ca.mu.Lock()
 	defer ca.mu.Unlock()
 
-	if c, ok := ca.cache.get(host); ok {
+	now := ca.clock()
+	if c, ok := ca.cache.get(host); ok && c.Leaf != nil && now.Add(leafRenewBefore).Before(c.Leaf.NotAfter) {
 		return c, nil
 	}
 
@@ -160,8 +177,8 @@ func (ca *CA) CertForHost(host string) (*tls.Certificate, error) {
 	tmpl := &x509.Certificate{
 		SerialNumber: serial,
 		Subject:      pkix.Name{CommonName: host},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(24 * time.Hour),
+		NotBefore:    now.Add(-time.Hour),
+		NotAfter:     now.Add(leafValidity),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
@@ -184,6 +201,10 @@ func (ca *CA) CertForHost(host string) (*tls.Certificate, error) {
 		pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}),
 	)
 	if err != nil {
+		return nil, err
+	}
+	// Keep the parsed leaf so a cache hit can check its expiry.
+	if tlsCert.Leaf, err = x509.ParseCertificate(certDER); err != nil {
 		return nil, err
 	}
 	ca.cache.set(host, &tlsCert)
