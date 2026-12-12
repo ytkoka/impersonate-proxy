@@ -182,7 +182,7 @@
     border: 1px solid var(--border); border-radius: var(--radius);
     overflow: hidden; background: var(--bg-card);
   }
-  .ext-shot img{ display:block; width: 100%; height:auto; }
+  .ext-shot img, .ext-shot video{ display:block; width: 100%; height:auto; }
   .ext-controls{ width:100%; border-collapse: collapse; font-size: 13.8px; }
   .ext-controls th, .ext-controls td{ text-align:left; padding: 9px 0; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
   .ext-controls th{ color: var(--text); font-weight:600; white-space: nowrap; padding-right: 18px; width: 150px; }
@@ -425,7 +425,11 @@ http2:
     </div>
     <div class="ext-layout">
       <div class="ext-shot">
-        <img src="assets/chrome-extension.png" alt="impersonate-proxy Chrome extension popup showing proxy toggle, TLS preset selector, and Apply button">
+        <video autoplay muted loop playsinline poster="assets/chrome-extension.png" width="322" height="538"
+               aria-label="impersonate-proxy Chrome extension: turn the proxy on, switch the TLS preset to Safari, set a random User-Agent and apply">
+          <source src="assets/chrome-extension-demo.mp4" type="video/mp4">
+          <img src="assets/chrome-extension-demo.gif" alt="impersonate-proxy Chrome extension: turn the proxy on, switch the TLS preset to Safari, set a random User-Agent and apply">
+        </video>
       </div>
       <div>
         <table class="ext-controls">
