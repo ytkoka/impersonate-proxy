@@ -25,7 +25,7 @@ curl --proxy http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all
 
 `chrome-extension/` 目录中包含一个 Manifest V3 扩展,可从浏览器工具栏控制代理。
 
-<img src="../../image/chrome-extension.png" alt="Chrome 扩展弹出窗口" width="280">
+<img src="../assets/chrome-extension-demo.gif" alt="Chrome 扩展:开启代理,将 TLS 预设切换为 Safari,将 User-Agent 设为随机并应用" width="320">
 
 **安装步骤:**
 

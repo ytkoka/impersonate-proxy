@@ -50,7 +50,7 @@ curl -s -x http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all \
 
 **浏览器。** 将 HTTP/HTTPS 代理设为 `127.0.0.1:8080`。[Chrome 扩展](https://chromewebstore.google.com/detail/maodbpimhodidbmbiknomgjfhaondncn)可以在工具栏上开关代理,并切换预设、User-Agent、源 IP 和上游代理([详情](docs/zh-CN/usage.md#chrome-扩展))。
 
-<img src="image/chrome-extension.png" alt="Chrome 扩展弹出窗口" width="280">
+<img src="docs/assets/chrome-extension-demo.gif" alt="Chrome 扩展:开启代理,将 TLS 预设切换为 Safari,将 User-Agent 设为随机并应用" width="320">
 
 **Playwright。**
 

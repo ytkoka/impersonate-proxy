@@ -25,7 +25,7 @@ curl --proxy http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all
 
 The `chrome-extension/` directory contains a Manifest V3 extension that controls the proxy from the browser toolbar.
 
-<img src="../image/chrome-extension.png" alt="Chrome extension popup" width="280">
+<img src="assets/chrome-extension-demo.gif" alt="Chrome extension: turn the proxy on, switch the TLS preset to Safari, set a random User-Agent and apply" width="320">
 
 **Installation:**
 

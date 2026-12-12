@@ -25,7 +25,7 @@ curl --proxy http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all
 
 `chrome-extension/` ディレクトリには、ブラウザのツールバーからプロキシを操作するManifest V3拡張機能が入っています。
 
-<img src="../../image/chrome-extension.png" alt="Chrome拡張機能のポップアップ" width="280">
+<img src="../assets/chrome-extension-demo.gif" alt="Chrome拡張機能: プロキシをONにし、TLSプリセットをSafariに切り替え、User-AgentをRANDOMにして適用する" width="320">
 
 **インストール:**
 

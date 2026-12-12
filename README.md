@@ -50,7 +50,7 @@ curl -s -x http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all \
 
 **Browsers.** Set the HTTP/HTTPS proxy to `127.0.0.1:8080`. The [Chrome extension](https://chromewebstore.google.com/detail/maodbpimhodidbmbiknomgjfhaondncn) turns the proxy on and off and switches the preset, User-Agent, client IP and upstream proxy from the toolbar ([details](docs/usage.md#chrome-extension)).
 
-<img src="image/chrome-extension.png" alt="Chrome extension popup" width="280">
+<img src="docs/assets/chrome-extension-demo.gif" alt="Chrome extension: turn the proxy on, switch the TLS preset to Safari, set a random User-Agent and apply" width="320">
 
 **Playwright.**
 

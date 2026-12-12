@@ -50,7 +50,7 @@ curl -s -x http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all \
 
 **ブラウザ。** HTTP/HTTPSプロキシを `127.0.0.1:8080` に設定します。[Chrome拡張機能](https://chromewebstore.google.com/detail/maodbpimhodidbmbiknomgjfhaondncn)を使うと、ツールバーからプロキシのON/OFF、プリセット、User-Agent、送信元IP、上流プロキシを切り替えられます([詳細](docs/ja/usage.md#chrome拡張機能))。
 
-<img src="image/chrome-extension.png" alt="Chrome拡張機能のポップアップ" width="280">
+<img src="docs/assets/chrome-extension-demo.gif" alt="Chrome拡張機能: プロキシをONにし、TLSプリセットをSafariに切り替え、User-AgentをRANDOMにして適用する" width="320">
 
 **Playwright。**
 
