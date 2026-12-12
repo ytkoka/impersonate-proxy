@@ -6,7 +6,7 @@ build:
 	$(GO) build -o impersonate-proxy .
 
 # Optional MCP server (separate Go module in impersonate-mcp/) that drives the
-# proxy's management API. Not built by `make build`. See README "MCP server".
+# proxy's management API. Not built by `make build`. See docs/mcp.md.
 build-mcp:
 	cd impersonate-mcp && $(GO) build -o impersonate-mcp .
 	@echo "built: $(CURDIR)/impersonate-mcp/impersonate-mcp  (use this exact path as the MCP server command)"
@@ -38,7 +38,7 @@ trust-ca:
 	sudo security add-trusted-cert -d -r trustRoot \
 		-k /Library/Keychains/System.keychain ca.crt
 
-# Run via Docker instead — no local Go toolchain required. See README "Docker" section.
+# Run via Docker instead — no local Go toolchain required. See docs/setup.md#docker.
 docker-build:
 	docker compose build
 

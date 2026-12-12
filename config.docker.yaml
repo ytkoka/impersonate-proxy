@@ -133,7 +133,7 @@ http2:
 fetch_allow_hosts: []
 
 # Route target connections through an upstream SOCKS5 / HTTP CONNECT proxy
-# instead of dialing direct — see the "Upstream proxy" section of README.md.
+# instead of dialing direct — see "Upstream proxy" in docs/configuration.md.
 #
 # NOTE (Docker-specific): a URL pointing at the host machine (e.g. Tor at
 # 127.0.0.1:9050) won't resolve as-is inside the container — 127.0.0.1 here
