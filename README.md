@@ -10,13 +10,7 @@
 
 **English** | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
-```console
-$ curl -s https://tls.peet.ws/api/all | jq -r .tls.ja4
-t13d497h2_0d8feac7bc37_7395dae3b2f3      # curl 8.7 on macOS: obviously not a browser
-
-$ curl -s -x http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all | jq -r .tls.ja4
-t13d1517h2_8daaf6152771_cb7bf5808d99     # the same JA4 as Chrome 158, measured from the real browser
-```
+<img src="docs/assets/demo.gif" alt="Demo: plain curl shows curl's own JA4; through the proxy the JA4, HTTP/2 fingerprint and User-Agent match Chrome 158, then Safari 26.6 after switching the preset at runtime" width="800">
 
 ## Why impersonate-proxy?
 

@@ -10,13 +10,7 @@
 
 [English](README.md) | [日本語](README.ja.md) | **简体中文**
 
-```console
-$ curl -s https://tls.peet.ws/api/all | jq -r .tls.ja4
-t13d497h2_0d8feac7bc37_7395dae3b2f3      # macOS 上的 curl 8.7:一看就不是浏览器
-
-$ curl -s -x http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all | jq -r .tls.ja4
-t13d1517h2_8daaf6152771_cb7bf5808d99     # 与从真实浏览器测得的 Chrome 158 JA4 相同
-```
+<img src="docs/assets/demo.gif" alt="演示:直接使用 curl 时显示 curl 自己的 JA4;经过代理后 JA4、HTTP/2 指纹和 User-Agent 与 Chrome 158 一致,运行时切换预设后变为 Safari 26.6" width="800">
 
 ## 为什么选择 impersonate-proxy?
 

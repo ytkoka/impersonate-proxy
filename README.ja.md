@@ -10,13 +10,7 @@
 
 [English](README.md) | **日本語** | [简体中文](README.zh-CN.md)
 
-```console
-$ curl -s https://tls.peet.ws/api/all | jq -r .tls.ja4
-t13d497h2_0d8feac7bc37_7395dae3b2f3      # macOSのcurl 8.7: 明らかにブラウザではない
-
-$ curl -s -x http://127.0.0.1:8080 --cacert ca.crt https://tls.peet.ws/api/all | jq -r .tls.ja4
-t13d1517h2_8daaf6152771_cb7bf5808d99     # 実ブラウザで計測したChrome 158と同じJA4
-```
+<img src="docs/assets/demo.gif" alt="デモ: 素のcurlはcurl自身のJA4。プロキシ経由ではJA4・HTTP/2フィンガープリント・User-AgentがChrome 158と一致し、実行中にプリセットを切り替えるとSafari 26.6になる" width="800">
 
 ## 特長
 
